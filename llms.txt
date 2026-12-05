@@ -1,0 +1,26 @@
+# Estilo Único — Salón de Belleza
+
+> Salón de belleza en el Centro Comercial Santa Fe, Caracas (Av. José María Vargas, Caracas 1080). Servicios tradicionales: corte, color, peinado y secado, manicura, pedicura, maquillaje y tratamientos capilares. Calificación en Google: 4,9 sobre 5. Las citas se reservan por WhatsApp.
+
+## Reservar una cita
+- WhatsApp (JP Solutions): https://wa.me/jpsolutions — mensaje sugerido: «Hola, quiero una cita en Estilo Único»
+
+## Servicios
+- Corte
+- Color
+- Peinado y secado
+- Manicura
+- Pedicura
+- Maquillaje
+- Tratamientos capilares
+
+## Ubicación
+- Centro Comercial Santa Fe, Av. José María Vargas, Caracas 1080, Venezuela
+
+## Preguntas frecuentes
+- ¿Cómo reservo una cita? Por WhatsApp: el chat se abre con el mensaje listo y la cita se confirma por ese mismo chat, sin llamadas ni registros.
+- ¿Dónde está el salón? Centro Comercial Santa Fe, Av. José María Vargas, Caracas 1080.
+- ¿Qué servicios ofrecen? Corte, color, peinado y secado, manicura, pedicura, maquillaje y tratamientos capilares.
+- ¿Qué calificación tiene? 4,9 sobre 5 en Google.
+
+Nota: página demo creada por JP Solutions. No se publican precios.
