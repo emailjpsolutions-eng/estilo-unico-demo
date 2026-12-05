@@ -1185,40 +1185,30 @@
         var btnReservar = document.getElementById('sim-reservar');
         if (!btnAbrir || !overlay || !lienzo) return;
 
-        /* ---------- Conversión de color ---------- */
-        function rgbAHsl(r, g, b) {
-          var max = Math.max(r, g, b), min = Math.min(r, g, b);
-          var l = (max + min) / 2, h = 0, s = 0, d = max - min;
-          if (d) {
-            s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
-            if (max === r) h = (g - b) / d + (g < b ? 6 : 0);
-            else if (max === g) h = (b - r) / d + 2;
-            else h = (r - g) / d + 4;
-            h *= 60;
-          }
-          return [h, s, l];
+        /* ---------- Conversión de color ----------
+           El tinte se calcula en luz lineal (RGB sin gamma): el color nuevo
+           de cada píxel se obtiene escalando el color objetivo según la
+           luminancia relativa de ese píxel, así las hebras, los brillos y
+           las sombras de la foto original se conservan en vez de pintarse
+           un color plano encima. */
+        var SRGB_A_LIN = [];
+        for (var ci = 0; ci < 256; ci++) {
+          var cs = ci / 255;
+          SRGB_A_LIN.push(cs <= 0.04045 ? cs / 12.92 : Math.pow((cs + 0.055) / 1.055, 2.4));
         }
-        function hslARgb(h, s, l) {
-          h = ((h % 360) + 360) % 360 / 360;
-          if (!s) return [l, l, l];
-          var q = l < 0.5 ? l * (1 + s) : l + s - l * s;
-          var p = 2 * l - q;
-          function canal(t) {
-            if (t < 0) t += 1;
-            if (t > 1) t -= 1;
-            if (t < 1 / 6) return p + (q - p) * 6 * t;
-            if (t < 1 / 2) return q;
-            if (t < 2 / 3) return p + (q - p) * (2 / 3 - t) * 6;
-            return p;
-          }
-          return [canal(h + 1 / 3), canal(h), canal(h - 1 / 3)];
+        function linAByte(c) {
+          if (c <= 0) return 0;
+          if (c > 1) c = 1;
+          var s = c <= 0.0031308 ? 12.92 * c : 1.055 * Math.pow(c, 1 / 2.4) - 0.055;
+          return Math.round(s * 255);
         }
-        function hexAHsl(hex) {
-          return rgbAHsl(
-            parseInt(hex.slice(1, 3), 16) / 255,
-            parseInt(hex.slice(3, 5), 16) / 255,
-            parseInt(hex.slice(5, 7), 16) / 255
-          );
+        function luminanciaLin(r, g, b) { return 0.2126 * r + 0.7152 * g + 0.0722 * b; }
+        function hexALin(hex) {
+          return [
+            SRGB_A_LIN[parseInt(hex.slice(1, 3), 16)],
+            SRGB_A_LIN[parseInt(hex.slice(3, 5), 16)],
+            SRGB_A_LIN[parseInt(hex.slice(5, 7), 16)]
+          ];
         }
 
         /* ---------- Estado del simulador ---------- */
@@ -1228,10 +1218,11 @@
         var W = 0, H = 0;
         var origCanvas = document.createElement('canvas');
         var origData = null;      /* ImageData original, nunca se modifica */
-        var luzOrig = null;       /* luminosidad HSL por píxel de la foto */
+        var lumOrig = null;       /* luminancia en luz lineal por píxel */
+        var refCabello = 0;       /* luminancia de referencia del cabello (luz lineal) */
         var mascara = null;       /* Float32Array suavizado, 0..1 */
         var recoloreado = null;   /* RGB del tono aplicado por píxel */
-        var tonoActual = null;    /* { nombre, h, s, l } */
+        var tonoActual = null;    /* { nombre, r, g, b, y } del tono, en luz lineal */
         var intensidad = 0.85;
         var fotoLista = false;
         var viendoOriginal = false;
@@ -1267,8 +1258,8 @@
         });
 
         function elegirTono(nombre, hex, boton) {
-          var hsl = hexAHsl(hex);
-          tonoActual = { nombre: nombre, h: hsl[0], s: hsl[1], l: hsl[2] };
+          var lin = hexALin(hex);
+          tonoActual = { nombre: nombre, r: lin[0], g: lin[1], b: lin[2], y: Math.max(0.004, luminanciaLin(lin[0], lin[1], lin[2])) };
           botonesTono.forEach(function (b) { b.setAttribute('aria-pressed', b === boton ? 'true' : 'false'); });
           tonoNombre.textContent = 'Tono: ' + nombre;
           prepararRecolor();
@@ -1283,18 +1274,57 @@
           btnReservar.href = 'https://wa.me/jpsolutions?text=' + encodeURIComponent(msg);
         }
 
-        /* ---------- Recoloreado ---------- */
+        /* ---------- Recoloreado ----------
+           El color nuevo se construye por píxel en luz lineal:
+           - la luminancia de cada píxel se normaliza por la luminancia
+             de referencia del cabello de la foto, de modo que el tono
+             elegido cae en su cuerpo iluminado y manda la estructura de
+             luz original;
+           - esa razón pasa por una curva con hombro suave: las sombras
+             conservan profundidad sin aplastarse y los brillos pueden
+             subir por encima del tono (como el brillo real del cabello)
+             sin quemarse de golpe a blanco;
+           - cada píxel conserva parte de su cromaticidad original, para
+             que la variación natural entre hebras no se vuelva un matiz
+             uniforme;
+           - los brillos más altos se desaturan un poco, como hace la luz
+             al reflejarse en el cabello. */
         function prepararRecolor() {
-          if (!tonoActual || !origData || !luzOrig) { recoloreado = null; return; }
+          if (!tonoActual || !origData || !lumOrig) { recoloreado = null; return; }
           var total = W * H;
+          var d = origData.data;
           recoloreado = new Uint8ClampedArray(total * 4);
-          for (var px = 0; px < total; px++) {
-            var nl = luzOrig[px] + (tonoActual.l - luzOrig[px]) * 0.6;
-            var rgb = hslARgb(tonoActual.h, tonoActual.s, nl);
-            var i = px * 4;
-            recoloreado[i] = rgb[0] * 255;
-            recoloreado[i + 1] = rgb[1] * 255;
-            recoloreado[i + 2] = rgb[2] * 255;
+          var ref = refCabello > 0.0008 ? refCabello : 0.12;
+          var ty = tonoActual.y;
+          var tcr = tonoActual.r / ty, tcg = tonoActual.g / ty, tcb = tonoActual.b / ty;
+          var conserva = 0.16;   /* fracción de la cromaticidad original que se conserva */
+          var pTono = 1 - conserva;
+          var ptcr = Math.pow(tcr, pTono), ptcg = Math.pow(tcg, pTono), ptcb = Math.pow(tcb, pTono);
+          for (var px = 0, i = 0; px < total; px++, i += 4) {
+            var Y = lumOrig[px];
+            var razon = Y / ref;
+            var f;
+            if (razon <= 1) f = Math.pow(razon, 0.78);
+            else f = 1 + 0.95 * (1 - Math.exp(-(razon - 1) * 0.55));
+            f += 0.02;
+            var inv = 1 / (Y + 0.00006);
+            var cr = Math.min(5, Math.max(0.05, SRGB_A_LIN[d[i]] * inv));
+            var cg = Math.min(5, Math.max(0.05, SRGB_A_LIN[d[i + 1]] * inv));
+            var cb = Math.min(5, Math.max(0.05, SRGB_A_LIN[d[i + 2]] * inv));
+            var base = f * ty;
+            var oR = base * ptcr * Math.pow(cr, conserva);
+            var oG = base * ptcg * Math.pow(cg, conserva);
+            var oB = base * ptcb * Math.pow(cb, conserva);
+            var desat = Math.min(0.55, Math.max(0, f - 1) * 0.34);
+            if (desat > 0) {
+              var oY = luminanciaLin(oR, oG, oB);
+              oR += (oY - oR) * desat;
+              oG += (oY - oG) * desat;
+              oB += (oY - oB) * desat;
+            }
+            recoloreado[i] = linAByte(oR);
+            recoloreado[i + 1] = linAByte(oG);
+            recoloreado[i + 2] = linAByte(oB);
             recoloreado[i + 3] = 255;
           }
         }
@@ -1348,6 +1378,56 @@
             }
           }
           return out;
+        }
+
+        /* ---------- Máscara: erosión leve (mínimo separable) ---------- */
+        function erosionar(src, w, h, r) {
+          var tmp = new Float32Array(src.length), out = new Float32Array(src.length);
+          var x, y, i, m, xx, yy;
+          for (y = 0; y < h; y++) {
+            for (x = 0; x < w; x++) {
+              m = 1;
+              for (i = -r; i <= r; i++) { xx = Math.min(w - 1, Math.max(0, x + i)); if (src[y * w + xx] < m) m = src[y * w + xx]; }
+              tmp[y * w + x] = m;
+            }
+          }
+          for (y = 0; y < h; y++) {
+            for (x = 0; x < w; x++) {
+              m = 1;
+              for (i = -r; i <= r; i++) { yy = Math.min(h - 1, Math.max(0, y + i)); if (tmp[yy * w + x] < m) m = tmp[yy * w + x]; }
+              out[y * w + x] = m;
+            }
+          }
+          return out;
+        }
+
+        /* Luminancia de referencia del cabello en luz lineal (percentil 62
+           de los píxeles de cabello): es el ancla que hace que el tono
+           elegido caiga en el cuerpo iluminado del cabello de la foto, sea
+           este oscuro o claro, y que solo los brillos verdaderos queden
+           por encima del tono. */
+        function calcularRefCabello() {
+          refCabello = 0;
+          if (!mascara || !lumOrig) return;
+          var hist = new Uint32Array(256);
+          var cuenta = 0;
+          for (var px = 0; px < W * H; px++) {
+            if (mascara[px] > 0.4) {
+              var b = Math.floor(Math.sqrt(Math.min(1, lumOrig[px])) * 255);
+              hist[b]++;
+              cuenta++;
+            }
+          }
+          if (cuenta < 50) return;
+          var objetivo = cuenta * 0.62, acc = 0;
+          for (var k = 0; k < 256; k++) {
+            acc += hist[k];
+            if (acc >= objetivo) {
+              var v = (k + 0.5) / 255;
+              refCabello = v * v;
+              return;
+            }
+          }
         }
 
         /* ---------- MediaPipe: carga perezosa del segmentador ---------- */
@@ -1503,8 +1583,18 @@
               pintar();
               return;
             }
-            var radio = Math.max(2, Math.round(W / 160));
-            mascara = desenfocar(desenfocar(cruda, W, H, radio), W, H, radio);
+            /* Erosión leve y desenfoque corto: el borde del color queda
+               pegado al cabello, sin el halo ancho que lo hacía ver como
+               una peluca puesta encima. La curva en S reafirma el interior
+               de la máscara conservando una pluma corta en el borde. */
+            var radio = Math.max(2, Math.round(W / 300));
+            mascara = desenfocar(desenfocar(erosionar(cruda, W, H, 1), W, H, radio), W, H, radio);
+            for (var mp = 0; mp < mascara.length; mp++) {
+              var mv = mascara[mp];
+              mascara[mp] = mv * mv * (3 - 2 * mv);
+            }
+            calcularRefCabello();
+            prepararRecolor();
             ocultarEstado();
             pintar();
           });
@@ -1546,12 +1636,13 @@
             ctx.drawImage(img, 0, 0, W, H);
             URL.revokeObjectURL(url);
             origData = octx.getImageData(0, 0, W, H);
-            luzOrig = new Float32Array(W * H);
+            lumOrig = new Float32Array(W * H);
             var d = origData.data;
             for (var px = 0, i = 0; px < W * H; px++, i += 4) {
-              luzOrig[px] = rgbAHsl(d[i] / 255, d[i + 1] / 255, d[i + 2] / 255)[2];
+              lumOrig[px] = luminanciaLin(SRGB_A_LIN[d[i]], SRGB_A_LIN[d[i + 1]], SRGB_A_LIN[d[i + 2]]);
             }
             mascara = null;
+            refCabello = 0;
             fotoLista = true;
             viendoOriginal = false;
             originalFijado = false;
