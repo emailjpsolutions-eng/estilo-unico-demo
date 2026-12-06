@@ -1288,7 +1288,14 @@
              que la variación natural entre hebras no se vuelva un matiz
              uniforme;
            - los brillos más altos se desaturan un poco, como hace la luz
-             al reflejarse en el cabello. */
+             al reflejarse en el cabello;
+           - si el tono aclara mucho sobre cabello oscuro (el caso del
+             rubio), la curva de sombras se empina, se conserva menos
+             croma cálido original y el matiz se corrige por bandas de
+             luz: sombras más profundas y frías, medios tonos
+             neutralizados hacia el beige, y la franja de transición de
+             la máscara asentada para que no deje un borde claro en la
+             frente. */
         function prepararRecolor() {
           if (!tonoActual || !origData || !lumOrig) { recoloreado = null; return; }
           var total = W * H;
@@ -1297,16 +1304,27 @@
           var ref = refCabello > 0.0008 ? refCabello : 0.12;
           var ty = tonoActual.y;
           var tcr = tonoActual.r / ty, tcg = tonoActual.g / ty, tcb = tonoActual.b / ty;
-          var conserva = 0.16;   /* fracción de la cromaticidad original que se conserva */
+          /* Cuánto aclara el tono sobre este cabello: al pasar de oscuro a
+             rubio el salto es grande, y la curva de sombras se empina para
+             que las hebras en sombra conserven profundidad en vez de
+             lavarse a un tono turbio. En saltos cortos queda como estaba. */
+          var salto = ty / ref;
+          var expSombra = 0.78 + Math.min(0.38, Math.max(0, Math.log(salto) / Math.LN2) * 0.11);
+          /* En tonos claros se conserva menos croma original: el castaño
+             oscuro de partida es cálido y, al mezclarse, empuja el rubio
+             hacia el amarillo latón. */
+          var esClaro = ty > 0.30;
+          var esCalido = tcr >= tcg && tcg >= tcb;
+          var conserva = esClaro ? 0.09 : 0.16;   /* fracción de la cromaticidad original que se conserva */
           var pTono = 1 - conserva;
           var ptcr = Math.pow(tcr, pTono), ptcg = Math.pow(tcg, pTono), ptcb = Math.pow(tcb, pTono);
           for (var px = 0, i = 0; px < total; px++, i += 4) {
             var Y = lumOrig[px];
             var razon = Y / ref;
             var f;
-            if (razon <= 1) f = Math.pow(razon, 0.78);
+            if (razon <= 1) f = Math.pow(razon, expSombra);
             else f = 1 + 0.95 * (1 - Math.exp(-(razon - 1) * 0.55));
-            f += 0.02;
+            f += 0.005;
             var inv = 1 / (Y + 0.00006);
             var cr = Math.min(5, Math.max(0.05, SRGB_A_LIN[d[i]] * inv));
             var cg = Math.min(5, Math.max(0.05, SRGB_A_LIN[d[i + 1]] * inv));
@@ -1321,6 +1339,32 @@
               oR += (oY - oR) * desat;
               oG += (oY - oG) * desat;
               oB += (oY - oB) * desat;
+            }
+            /* Corrección por bandas de luz para los tonos claros cálidos
+               (los rubios sobre cabello oscuro):
+               - en sombra se baja la saturación y se enfría el matiz,
+                 para que entre hebras no quede ese verde turbio;
+               - en medios tonos se neutraliza hacia el beige subiendo un
+                 poco el azul, para que no tire a amarillo latón;
+               - en las luces casi no se toca. */
+            if (esClaro && esCalido) {
+              var banda = f <= 0.42 ? 0 : (f >= 1 ? 1 : (f - 0.42) / 0.58);
+              var satB = 0.80 + 0.15 * banda;
+              var oYb = luminanciaLin(oR, oG, oB);
+              oR = oYb + (oR - oYb) * satB;
+              oG = oYb + (oG - oYb) * satB * (1 - 0.05 * (1 - banda));
+              oB = oYb + (oB - oYb) * satB + oYb * (0.10 - 0.05 * banda);
+            }
+            /* Borde de la máscara: en la franja de transición (la línea de
+               nacimiento en la frente) el color se asienta un poco hacia
+               la sombra, para que no quede una franja clarita sobre la
+               piel. El interior del cabello no se toca. */
+            if (mascara) {
+              var mm = mascara[px];
+              if (mm > 0.02 && mm < 0.98) {
+                var asienta = 1 - 0.22 * 4 * mm * (1 - mm);
+                oR *= asienta; oG *= asienta; oB *= asienta;
+              }
             }
             recoloreado[i] = linAByte(oR);
             recoloreado[i + 1] = linAByte(oG);
@@ -1344,9 +1388,13 @@
             } else if (a >= 1) {
               o[i] = recoloreado[i]; o[i + 1] = recoloreado[i + 1]; o[i + 2] = recoloreado[i + 2]; o[i + 3] = 255;
             } else {
-              o[i] = d[i] + (recoloreado[i] - d[i]) * a;
-              o[i + 1] = d[i + 1] + (recoloreado[i + 1] - d[i + 1]) * a;
-              o[i + 2] = d[i + 2] + (recoloreado[i + 2] - d[i + 2]) * a;
+              /* La mezcla parcial (borde de la máscara e intensidad) se
+                 hace en luz lineal: en sRGB el punto medio entre el
+                 cabello oscuro y el rubio cae en un tono oliva turbio, y
+                 el borde sobre la frente se veía como una franja clara. */
+              o[i] = linAByte(SRGB_A_LIN[d[i]] + (SRGB_A_LIN[recoloreado[i]] - SRGB_A_LIN[d[i]]) * a);
+              o[i + 1] = linAByte(SRGB_A_LIN[d[i + 1]] + (SRGB_A_LIN[recoloreado[i + 1]] - SRGB_A_LIN[d[i + 1]]) * a);
+              o[i + 2] = linAByte(SRGB_A_LIN[d[i + 2]] + (SRGB_A_LIN[recoloreado[i + 2]] - SRGB_A_LIN[d[i + 2]]) * a);
               o[i + 3] = 255;
             }
           }
