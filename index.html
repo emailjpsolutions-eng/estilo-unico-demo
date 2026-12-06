@@ -1202,6 +1202,12 @@
           var s = c <= 0.0031308 ? 12.92 * c : 1.055 * Math.pow(c, 1 / 2.4) - 0.055;
           return Math.round(s * 255);
         }
+        /* Compresión suave de luces en luz lineal: por encima de 0,82 el
+           canal se acerca a 1 sin llegar nunca, así ningún brillo se
+           quema a blanco plano y conserva su matiz. */
+        function hombroSuave(c) {
+          return c <= 0.82 ? c : 0.82 + 0.18 * (1 - Math.exp(-(c - 0.82) / 0.18));
+        }
         function luminanciaLin(r, g, b) { return 0.2126 * r + 0.7152 * g + 0.0722 * b; }
         function hexALin(hex) {
           return [
@@ -1290,12 +1296,15 @@
            - los brillos más altos se desaturan un poco, como hace la luz
              al reflejarse en el cabello;
            - si el tono aclara mucho sobre cabello oscuro (el caso del
-             rubio), la curva de sombras se empina, se conserva menos
-             croma cálido original y el matiz se corrige por bandas de
-             luz: sombras más profundas y frías, medios tonos
-             neutralizados hacia el beige, y la franja de transición de
-             la máscara asentada para que no deje un borde claro en la
-             frente. */
+             rubio), se conserva menos croma original, pero la curva de
+             sombras se mantiene suave y con un suelo de luz para que
+             las sombras no caigan a negro, las luces suben por un
+             hombro corto y una compresión suave que impide que se
+             quemen a blanco, y el matiz dorado del tono elegido se
+             conserva entero en medios tonos y luces (sin neutralizar
+             hacia el beige ni añadir azul: eso lo volvía gris
+             plateado); la franja de transición de la máscara se asienta
+             para que no deje un borde claro en la frente. */
         function prepararRecolor() {
           if (!tonoActual || !origData || !lumOrig) { recoloreado = null; return; }
           var total = W * H;
@@ -1315,6 +1324,10 @@
              hacia el amarillo latón. */
           var esClaro = ty > 0.30;
           var esCalido = tcr >= tcg && tcg >= tcb;
+          /* En los tonos claros la curva de sombras NO se empina: con el
+             exponente empinado las sombras entre hebras se aplastaban
+             casi a negro y el rubio se veía como una peluca. */
+          if (esClaro) expSombra = 0.85;
           var conserva = esClaro ? 0.09 : 0.16;   /* fracción de la cromaticidad original que se conserva */
           var pTono = 1 - conserva;
           var ptcr = Math.pow(tcr, pTono), ptcg = Math.pow(tcg, pTono), ptcb = Math.pow(tcb, pTono);
@@ -1323,8 +1336,11 @@
             var razon = Y / ref;
             var f;
             if (razon <= 1) f = Math.pow(razon, expSombra);
-            else f = 1 + 0.95 * (1 - Math.exp(-(razon - 1) * 0.55));
+            else f = 1 + 0.60 * (1 - Math.exp(-(razon - 1) * 0.50));
             f += 0.005;
+            /* Suelo de sombra en los tonos claros: la hebra más oscura
+               conserva luz y textura en vez de caer a negro. */
+            if (esClaro && razon < 1) f = Math.max(f, 0.05 * Math.pow(razon, 0.6) + 0.012);
             var inv = 1 / (Y + 0.00006);
             var cr = Math.min(5, Math.max(0.05, SRGB_A_LIN[d[i]] * inv));
             var cg = Math.min(5, Math.max(0.05, SRGB_A_LIN[d[i + 1]] * inv));
@@ -1333,27 +1349,28 @@
             var oR = base * ptcr * Math.pow(cr, conserva);
             var oG = base * ptcg * Math.pow(cg, conserva);
             var oB = base * ptcb * Math.pow(cb, conserva);
-            var desat = Math.min(0.55, Math.max(0, f - 1) * 0.34);
+            /* Las luces se desaturan muy poco y solo las más altas: la
+               desaturación fuerte anterior era lo que volvía el rubio
+               gris plateado, como una peluca. */
+            var desat = Math.min(0.18, Math.max(0, f - 1.1) * 0.30);
             if (desat > 0) {
               var oY = luminanciaLin(oR, oG, oB);
               oR += (oY - oR) * desat;
               oG += (oY - oG) * desat;
               oB += (oY - oB) * desat;
             }
-            /* Corrección por bandas de luz para los tonos claros cálidos
-               (los rubios sobre cabello oscuro):
-               - en sombra se baja la saturación y se enfría el matiz,
-                 para que entre hebras no quede ese verde turbio;
-               - en medios tonos se neutraliza hacia el beige subiendo un
-                 poco el azul, para que no tire a amarillo latón;
-               - en las luces casi no se toca. */
-            if (esClaro && esCalido) {
-              var banda = f <= 0.42 ? 0 : (f >= 1 ? 1 : (f - 0.42) / 0.58);
-              var satB = 0.80 + 0.15 * banda;
-              var oYb = luminanciaLin(oR, oG, oB);
-              oR = oYb + (oR - oYb) * satB;
-              oG = oYb + (oG - oYb) * satB * (1 - 0.05 * (1 - banda));
-              oB = oYb + (oB - oYb) * satB + oYb * (0.10 - 0.05 * banda);
+            /* Tonos claros cálidos (los rubios sobre cabello oscuro): el
+               matiz dorado del tono elegido se conserva entero en los
+               medios tonos y en las luces. Nada de neutralizar hacia el
+               beige ni de añadir azul, que era lo que lo volvía gris
+               plateado. Solo la sombra profunda se desatura un poco,
+               sin enfriarla, para que entre hebras no se ensucie. */
+            if (esClaro && esCalido && f < 0.5) {
+              var satS = 0.86 + 0.28 * f;
+              var oYs = luminanciaLin(oR, oG, oB);
+              oR = oYs + (oR - oYs) * satS;
+              oG = oYs + (oG - oYs) * satS;
+              oB = oYs + (oB - oYs) * satS;
             }
             /* Borde de la máscara: en la franja de transición (la línea de
                nacimiento en la frente) el color se asienta un poco hacia
@@ -1366,6 +1383,8 @@
                 oR *= asienta; oG *= asienta; oB *= asienta;
               }
             }
+            /* Hombro suave final: ningún canal se quema a blanco. */
+            oR = hombroSuave(oR); oG = hombroSuave(oG); oB = hombroSuave(oB);
             recoloreado[i] = linAByte(oR);
             recoloreado[i + 1] = linAByte(oG);
             recoloreado[i + 2] = linAByte(oB);
@@ -1631,14 +1650,18 @@
               pintar();
               return;
             }
-            /* Erosión leve y desenfoque corto: el borde del color queda
-               pegado al cabello, sin el halo ancho que lo hacía ver como
-               una peluca puesta encima. La curva en S reafirma el interior
-               de la máscara conservando una pluma corta en el borde. */
+            /* Erosión leve y desenfoque corto, pero la pluma va SOLO
+               hacia adentro del cabello: la máscara final es el mínimo
+               entre la máscara cruda y la suavizada, de modo que fuera
+               de la silueta del pelo vale exactamente 0 y esos píxeles
+               quedan idénticos a la foto original, sin el halo claro que
+               bordeaba toda la silueta. La curva en S reafirma el
+               interior de la máscara conservando la pluma interior. */
             var radio = Math.max(2, Math.round(W / 300));
-            mascara = desenfocar(desenfocar(erosionar(cruda, W, H, 1), W, H, radio), W, H, radio);
+            var suave = desenfocar(desenfocar(erosionar(cruda, W, H, 1), W, H, radio), W, H, radio);
+            mascara = new Float32Array(W * H);
             for (var mp = 0; mp < mascara.length; mp++) {
-              var mv = mascara[mp];
+              var mv = Math.min(cruda[mp], suave[mp]);
               mascara[mp] = mv * mv * (3 - 2 * mv);
             }
             calcularRefCabello();
