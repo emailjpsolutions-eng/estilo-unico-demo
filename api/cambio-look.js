@@ -23,7 +23,11 @@
    - Clave de administrador opcional en el campo `claveAdmin`: si
      coincide con la variable de entorno CAMBIO_LOOK_CLAVE_ADMIN,
      genera sin el límite por persona ni el tope global público,
-     con un tope propio de 50/día por IP. La clave se compara en
+     con topes propios de 40/día por IP y 40/día entre todas las
+     IP con clave (CAMBIO_LOOK_TOPE_ADMIN_DIARIO): aunque la clave
+     se filtre y se use desde muchas IP, el gasto tiene techo.
+     Peor caso diario total: 20 públicas + 40 admin = 60
+     generaciones (~$2,34/día). La clave se compara en
      tiempo constante, nunca se registra ni se devuelve, y 5
      intentos fallidos por IP bloquean el acceso admin ese día.
      Si la variable no está puesta, el acceso admin no funciona y
@@ -52,7 +56,8 @@ function enteroEnv(nombre, defecto) {
 }
 var TOPE_GLOBAL_DIA = enteroEnv('CAMBIO_LOOK_TOPE_DIARIO', 20);
 var LIMITE_IP_DIA = enteroEnv('CAMBIO_LOOK_LIMITE_IP', 2);
-var LIMITE_ADMIN_IP_DIA = 50;
+var LIMITE_ADMIN_IP_DIA = 40;
+var TOPE_ADMIN_GLOBAL_DIA = enteroEnv('CAMBIO_LOOK_TOPE_ADMIN_DIARIO', 40);
 var MAX_FALLOS_CLAVE_ADMIN_DIA = 5;
 var MAX_IMAGEN_BYTES = 4 * 1024 * 1024; /* foto ya reducida a 900 px: sobra */
 var MODELO = 'gemini-2.5-flash-image';
@@ -94,6 +99,7 @@ var contadores = {
   fecha: '',
   global: 0,
   porIp: Object.create(null),
+  adminGlobal: 0,
   adminPorIp: Object.create(null),
   fallosClaveAdminPorIp: Object.create(null)
 };
@@ -108,6 +114,7 @@ function rotarDia() {
       fecha: hoy,
       global: 0,
       porIp: Object.create(null),
+      adminGlobal: 0,
       adminPorIp: Object.create(null),
       fallosClaveAdminPorIp: Object.create(null)
     };
@@ -284,6 +291,10 @@ module.exports = async function handler(req, res) {
       return error(res, 429, 'limite_admin',
         'El modo administrador alcanzó su límite de hoy. Prueba el simulador gratuito o vuelve mañana.');
     }
+    if (contadores.adminGlobal >= TOPE_ADMIN_GLOBAL_DIA) {
+      return error(res, 429, 'limite_admin_global',
+        'El modo administrador alcanzó su límite de hoy entre todos los accesos. Prueba el simulador gratuito o vuelve mañana.');
+    }
   }
 
   if (!esAdmin) {
@@ -300,6 +311,7 @@ module.exports = async function handler(req, res) {
   /* Se reserva el cupo antes de llamar; si Google falla, se devuelve.
      El modo administrador no consume cupo público: lleva el suyo. */
   if (esAdmin) {
+    contadores.adminGlobal += 1;
     contadores.adminPorIp[ip] = (contadores.adminPorIp[ip] || 0) + 1;
   } else {
     contadores.global += 1;
@@ -307,6 +319,7 @@ module.exports = async function handler(req, res) {
   }
   function devolverCupo() {
     if (esAdmin) {
+      contadores.adminGlobal -= 1;
       contadores.adminPorIp[ip] -= 1;
     } else {
       contadores.global -= 1;

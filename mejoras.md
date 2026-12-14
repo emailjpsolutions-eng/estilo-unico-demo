@@ -26,8 +26,12 @@ prepagos (~$0,039 por imagen); el 402 de diciembre quedó atrás.
   clave vive solo en la variable de entorno
   `CAMBIO_LOOK_CLAVE_ADMIN` de Vercel y, en el navegador, solo en
   `sessionStorage`. Con clave válida se genera sin el límite por
-  persona ni el tope global público, con tope propio de
-  50 generaciones/día por IP. La comparación es en tiempo
+  persona ni el tope global público, con topes propios de
+  40 generaciones/día por IP y 40/día entre todas las IP con clave
+  (ajustable con `CAMBIO_LOOK_TOPE_ADMIN_DIARIO`): aunque la clave
+  se filtre, el gasto tiene techo. Peor caso diario total:
+  20 públicas + 40 admin = 60 generaciones (≈ $2,34/día).
+  La comparación es en tiempo
   constante, la clave nunca se registra ni se devuelve, y 5
   intentos fallidos por IP bloquean el acceso admin ese día. Si
   la variable no está puesta, el acceso admin no funciona y el

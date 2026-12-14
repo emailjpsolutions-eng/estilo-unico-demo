@@ -409,7 +409,7 @@
       .sim-estado[hidden]{display:none}
       .sim-estado::before{content:"";flex:none;width:14px;height:14px;border-radius:50%;border:2px solid var(--rosa-suave);border-top-color:var(--rosa-texto);animation:sim-giro .8s linear infinite}
       @keyframes sim-giro{to{transform:rotate(360deg)}}
-      .sim-error{background:#FDF0EC;border:1px solid var(--rosa);border-radius:var(--radio);padding:18px;margin-bottom:16px}
+      .sim-error{background:#FDF0EC;border:1px solid var(--rosa);border-radius:var(--radio);padding:18px;margin-bottom:16px;scroll-margin-block:24px}
       .sim-error[hidden]{display:none}
       .sim-error p{margin:0 0 14px}
       .sim-btn-borde{background:transparent;border:1px solid var(--tinta);color:var(--tinta);min-height:48px;padding:11px 18px;font-size:.95rem}
@@ -443,11 +443,11 @@
       .btn-sim-ia:hover:not(:disabled){background:var(--rosa-texto)}
       .btn-sim-ia:disabled{opacity:.45;cursor:not-allowed}
       .sim-ia-restantes{margin:10px 0 0;color:var(--tinta-2);font-size:.92rem;line-height:1.5;text-align:center}
-      .sim-admin{margin-top:6px;text-align:center}
+      .sim-admin{margin-top:6px;text-align:center;scroll-margin-block:28px}
       .sim-admin[hidden],.sim-admin-form[hidden],.sim-admin-activo[hidden],.sim-admin-enlace[hidden]{display:none}
       .sim-admin-enlace{min-height:44px;padding:8px 10px;border:0;background:transparent;color:var(--rosa-texto);font-family:var(--sans);font-size:.9rem;font-weight:500;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
       .sim-admin-enlace:hover{color:var(--tinta)}
-      .sim-admin-form{display:flex;gap:10px;justify-content:center;margin-top:4px}
+      .sim-admin-form{display:flex;gap:10px;justify-content:center;margin-top:4px;scroll-margin-block:28px}
       .sim-admin-form input{flex:1 1 auto;min-width:0;max-width:300px;min-height:48px;padding:11px 16px;border:1px solid var(--linea);border-radius:999px;background:var(--tarjeta);color:var(--tinta);font-family:var(--sans);font-size:1rem}
       .sim-admin-form input::placeholder{color:var(--tinta-2)}
       .sim-admin-activar{flex:none;min-height:48px;padding:11px 22px;background:var(--rosa);color:#fff}
@@ -1433,13 +1433,34 @@
            pestaña), nunca en localStorage, y solo se envía al generar,
            en el campo claveAdmin. El acceso se ofrece al llegar al
            límite personal o cuando el servidor responde limite_ip o
-           limite_global. En modo administrador el contador público no
-           bloquea el botón ni suma por esas generaciones. */
+           limite_global; mientras ese límite siga vigente y no haya
+           clave activa, «Generar mi look» queda deshabilitado. En modo
+           administrador el contador público no bloquea el botón ni suma
+           por esas generaciones. Si el servidor responde limite_admin
+           o limite_admin_global (tope admin alcanzado), la clave y el
+           indicador se conservan: solo se borra la clave cuando el
+           servidor la rechaza (clave_admin_invalida,
+           clave_admin_bloqueada o clave_admin_no_disponible). */
         var ADMIN_CLAVE_SS = 'estilo-unico-clave-admin';
         var claveAdminMemoria = '';
-        var limiteServidorIA = false;
+        var limiteServidorIA = '';   /* '', 'ip' o 'global', según el servidor */
         var adminReintento = false;
         var formAdminAbierto = false;
+        var desplazarAdminPendiente = false;
+        var desplazarErrorPendiente = false;
+        function comportamientoScroll() {
+          return window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
+        }
+        /* El bloque admin vive al final del cuerpo del modal: sin este
+           desplazamiento el campo de clave quedaba fuera de la zona
+           visible, pegado a los botones inferiores, y parecía que el
+           enlace no hacía nada. */
+        function desplazarHastaAdmin(enfocarClave) {
+          if (!adminCaja || adminCaja.hidden) return;
+          var destino = formAdminAbierto && formAdmin && !formAdmin.hidden ? formAdmin : adminCaja;
+          destino.scrollIntoView({ block: 'center', behavior: comportamientoScroll() });
+          if (enfocarClave && inputAdminClave) inputAdminClave.focus({ preventScroll: true });
+        }
         function claveAdminGuardada() {
           try {
             var guardada = window.sessionStorage.getItem(ADMIN_CLAVE_SS) || '';
@@ -1471,7 +1492,7 @@
           btnAdminAbrir.addEventListener('click', function () {
             formAdminAbierto = true;
             actualizarBotonIA();
-            inputAdminClave.focus();
+            desplazarHastaAdmin(true);
           });
           formAdmin.addEventListener('submit', function (e) {
             e.preventDefault();
@@ -1496,14 +1517,16 @@
           var admin = !!claveAdminGuardada();
           if (admin) {
             restantesIA.textContent = '';
-          } else if (quedan <= 0) {
+          } else if (limiteServidorIA === 'global') {
+            restantesIA.textContent = 'Hoy ya se alcanzó el cupo de looks con IA del salón. Vuelve mañana, o prueba el simulador gratis en tu teléfono, sin límite.';
+          } else if (quedan <= 0 || limiteServidorIA === 'ip') {
             restantesIA.textContent = 'Ya usaste tus ' + IA_MAX_DIA + ' looks con IA de hoy. Vuelve mañana, o prueba el simulador gratis en tu teléfono, sin límite.';
           } else if (quedan === 1) {
             restantesIA.textContent = 'Te queda 1 look con IA hoy.';
           } else {
             restantesIA.textContent = 'Te quedan ' + quedan + ' looks con IA hoy.';
           }
-          btnGenerarIA.disabled = generandoIA || !fotoLista || !tonoActual || (!admin && quedan <= 0);
+          btnGenerarIA.disabled = generandoIA || !fotoLista || !tonoActual || (!admin && (quedan <= 0 || !!limiteServidorIA));
           actualizarAdminIA(quedan);
         }
 
@@ -1520,7 +1543,7 @@
         function generarLookIA() {
           if (generandoIA || !fotoLista || !tonoActual) return;
           var claveAdminPedido = claveAdminGuardada();
-          if (!claveAdminPedido && IA_MAX_DIA - usadosIAHoy() <= 0) { actualizarBotonIA(); return; }
+          if (!claveAdminPedido && (IA_MAX_DIA - usadosIAHoy() <= 0 || limiteServidorIA)) { actualizarBotonIA(); return; }
           var tonoPedido = tonoActual.nombre;
           var versionPedido = fotoVersion;
           /* La foto ya vive reducida a máximo 900 px en origCanvas; se
@@ -1569,13 +1592,17 @@
                 var mensaje = datos && typeof datos.mensaje === 'string' && datos.mensaje
                   ? datos.mensaje
                   : '';
-                if (!codigo && /^(limite_ip|limite_global|clave_admin_invalida|clave_admin_bloqueada|clave_admin_no_disponible)$/.test(mensaje)) {
+                if (!codigo && /^(limite_ip|limite_global|limite_admin|limite_admin_global|clave_admin_invalida|clave_admin_bloqueada|clave_admin_no_disponible)$/.test(mensaje)) {
                   codigo = mensaje;
                   mensaje = '';
                 }
                 if (!mensaje) {
-                  if (codigo === 'limite_ip' || codigo === 'limite_global') {
+                  if (codigo === 'limite_global') {
+                    mensaje = 'Hoy ya se alcanzó el cupo de looks con IA del salón. Vuelve mañana, o prueba el simulador gratis en tu teléfono, sin límite.';
+                  } else if (codigo === 'limite_ip') {
                     mensaje = 'Ya se alcanzó el límite de looks con IA por hoy. Puedes usar el simulador gratis en tu teléfono, sin límite.';
+                  } else if (codigo === 'limite_admin_global' || codigo === 'limite_admin') {
+                    mensaje = 'Hoy ya se alcanzó el cupo de looks con IA de administrador. Vuelve mañana, o prueba el simulador gratis en tu teléfono, sin límite.';
                   } else if (codigo === 'clave_admin_invalida') {
                     mensaje = 'La clave de administrador no es correcta. Puedes intentarlo de nuevo o usar el simulador gratis en tu teléfono.';
                   } else if (codigo === 'clave_admin_bloqueada') {
@@ -1610,7 +1637,7 @@
                éxito y no se hizo en modo administrador. */
             if (!claveAdminPedido) {
               registrarUsoIA();
-              limiteServidorIA = false;
+              limiteServidorIA = '';
             }
             if (versionPedido === fotoVersion) {
               resultadoIA = { img: img, tono: tonoPedido };
@@ -1625,7 +1652,18 @@
           }).catch(function (err) {
             var codigoError = err && typeof err.codigo === 'string' ? err.codigo : '';
             if (codigoError === 'limite_ip' || codigoError === 'limite_global') {
-              limiteServidorIA = true;
+              /* Límite personal o cupo global: se ofrece la clave de
+                 administrador igual en ambos casos y, al terminar, el
+                 modal se desplaza hasta ese acceso para que se vea. */
+              limiteServidorIA = codigoError === 'limite_global' ? 'global' : 'ip';
+              desplazarAdminPendiente = true;
+            }
+            if (codigoError === 'limite_admin_global' || codigoError === 'limite_admin') {
+              /* Tope admin alcanzado: se muestra el mensaje del
+                 servidor y nada más cambia. La clave guardada, el
+                 indicador de modo administrador, la foto y el tono se
+                 conservan, y el simulador gratis sigue disponible. */
+              desplazarErrorPendiente = true;
             }
             if (codigoError === 'clave_admin_invalida' || codigoError === 'clave_admin_bloqueada' || codigoError === 'clave_admin_no_disponible') {
               /* La clave rechazada se borra y el indicador desaparece;
@@ -1646,6 +1684,20 @@
             if (temporizador) clearTimeout(temporizador);
             generandoIA = false;
             actualizarBotonIA();
+            /* Ya con el acceso admin pintado (o el mensaje de tope
+               admin), el cuerpo del modal se desplaza hasta él: si no,
+               quedaba fuera de la zona visible y parecía que no pasaba
+               nada. */
+            if (desplazarAdminPendiente) {
+              desplazarAdminPendiente = false;
+              if (modo === 'ia') desplazarHastaAdmin(false);
+            }
+            if (desplazarErrorPendiente) {
+              desplazarErrorPendiente = false;
+              if (modo === 'ia' && !errorCaja.hidden) {
+                errorCaja.scrollIntoView({ block: 'center', behavior: comportamientoScroll() });
+              }
+            }
           });
         }
         btnGenerarIA.addEventListener('click', generarLookIA);

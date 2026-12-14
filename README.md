@@ -23,8 +23,11 @@ Al llegar al límite, también ofrece acceso con clave de administrador:
 la clave vive solo en la variable de entorno `CAMBIO_LOOK_CLAVE_ADMIN`
 de Vercel y, en el navegador, solo en `sessionStorage`. Con clave
 válida se genera sin el límite por persona ni el tope global público,
-con tope propio de 50/día por IP y bloqueo tras 5 intentos fallidos
-por IP en el día. Sin esa variable, el acceso admin no funciona y el
+con topes propios de 40/día por IP y 40/día entre todas las IP con
+clave (`CAMBIO_LOOK_TOPE_ADMIN_DIARIO`, defecto 40), así el peor caso
+diario total queda en 20 públicas + 40 admin = 60 generaciones
+(≈ $2,34/día) aunque la clave se filtre. Bloqueo tras 5 intentos
+fallidos por IP en el día. Sin esa variable, el acceso admin no funciona y el
 resto se comporta igual. Para activarlo, Julio crea
 `CAMBIO_LOOK_CLAVE_ADMIN` en Vercel → Settings → Environment
 Variables → Production, con una clave que él invente, y redespliega

@@ -72,6 +72,7 @@ function cargarHandler(env) {
   delete process.env.CAMBIO_LOOK_CLAVE_ADMIN;
   delete process.env.CAMBIO_LOOK_TOPE_DIARIO;
   delete process.env.CAMBIO_LOOK_LIMITE_IP;
+  delete process.env.CAMBIO_LOOK_TOPE_ADMIN_DIARIO;
   Object.keys(env || {}).forEach(function (k) { process.env[k] = env[k]; });
   llamadas = [];
   return require(RUTA);
@@ -270,13 +271,49 @@ async function correr(handler, req) {
     CAMBIO_LOOK_CLAVE_ADMIN: CLAVE_ADMIN_PRUEBA
   });
   guionGemini = geminiOk;
-  for (i = 0; i < 50; i++) {
+  for (i = 0; i < 40; i++) {
     ultima = await correr(h, peticion({ claveAdmin: CLAVE_ADMIN_PRUEBA }));
   }
-  comprobar('el modo admin permite 50 generaciones por IP', ultima.statusCode === 200);
+  comprobar('el modo admin permite 40 generaciones por IP', ultima.statusCode === 200);
   r = await correr(h, peticion({ claveAdmin: CLAVE_ADMIN_PRUEBA }));
-  comprobar('la generación admin 51 da 429 limite_admin',
+  comprobar('la generación admin 41 da 429 limite_admin',
     r.statusCode === 429 && r.cuerpo.codigo === 'limite_admin');
+
+  console.log('Tope global admin entre todas las IP (defecto 40/día)');
+  h = cargarHandler({
+    GEMINI_API_KEY: 'clave-de-prueba',
+    CAMBIO_LOOK_CLAVE_ADMIN: CLAVE_ADMIN_PRUEBA,
+    CAMBIO_LOOK_TOPE_DIARIO: '1',
+    CAMBIO_LOOK_TOPE_ADMIN_DIARIO: '3'
+  });
+  guionGemini = geminiOk;
+  r = await correr(h, peticion({ ip: '198.51.100.41' }));
+  comprobar('la única generación pública del día pasa', r.statusCode === 200);
+  r = await correr(h, peticion({ ip: '198.51.100.42' }));
+  comprobar('el público choca con su tope global', r.statusCode === 429 && r.cuerpo.codigo === 'limite_global');
+  for (i = 0; i < 3; i++) {
+    ultima = await correr(h, peticion({ ip: '198.51.100.' + (50 + i), claveAdmin: CLAVE_ADMIN_PRUEBA }));
+  }
+  comprobar('con clave se genera desde varias IP aunque el cupo público esté agotado',
+    ultima.statusCode === 200);
+  var llamadasAntes = llamadas.length;
+  r = await correr(h, peticion({ ip: '198.51.100.60', claveAdmin: CLAVE_ADMIN_PRUEBA }));
+  comprobar('al agotar el tope admin global da 429 limite_admin_global',
+    r.statusCode === 429 && r.cuerpo.codigo === 'limite_admin_global');
+  comprobar('el rechazo por tope admin global no llamó a Gemini', llamadas.length === llamadasAntes);
+
+  h = cargarHandler({
+    GEMINI_API_KEY: 'clave-de-prueba',
+    CAMBIO_LOOK_CLAVE_ADMIN: CLAVE_ADMIN_PRUEBA,
+    CAMBIO_LOOK_TOPE_ADMIN_DIARIO: '1'
+  });
+  guionGemini = geminiOk;
+  await correr(h, peticion({ ip: '198.51.100.61', claveAdmin: CLAVE_ADMIN_PRUEBA }));
+  r = await correr(h, peticion({ ip: '198.51.100.62', claveAdmin: CLAVE_ADMIN_PRUEBA }));
+  comprobar('el tope admin global también corta desde otra IP',
+    r.statusCode === 429 && r.cuerpo.codigo === 'limite_admin_global');
+  r = await correr(h, peticion({ ip: '198.51.100.63' }));
+  comprobar('el contador admin no afecta al público', r.statusCode === 200);
 
   console.log('\n' + pasadas + ' pasadas, ' + falladas + ' falladas');
   process.exit(falladas ? 1 : 0);
