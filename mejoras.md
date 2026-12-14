@@ -17,10 +17,21 @@ prepagos (~$0,039 por imagen); el 402 de diciembre quedó atrás.
   `GEMINI_API_KEY` de las variables de entorno, lista blanca estricta
   de tonos (sin texto libre en el prompt), validación de tipo, firma
   y tamaño de imagen, y verificación de origen del mismo dominio.
-- Control de abuso y costo: tope global de 60 generaciones/día
-  (≈ $2,34/día máximo), límite de 3/día por IP y contador de 3/día
+- Control de abuso y costo: tope global de 20 generaciones/día
+  (≈ $0,78/día máximo), límite de 2/día por IP y contador de 2/día
   en el navegador (localStorage). Al llegar a cualquier tope, el
   modal cae al simulador gratuito con mensaje amable.
+- Clave de administrador: al llegar al límite personal o al tope
+  global, el modal ofrece «¿Tienes clave de administrador?». La
+  clave vive solo en la variable de entorno
+  `CAMBIO_LOOK_CLAVE_ADMIN` de Vercel y, en el navegador, solo en
+  `sessionStorage`. Con clave válida se genera sin el límite por
+  persona ni el tope global público, con tope propio de
+  50 generaciones/día por IP. La comparación es en tiempo
+  constante, la clave nunca se registra ni se devuelve, y 5
+  intentos fallidos por IP bloquean el acceso admin ese día. Si
+  la variable no está puesta, el acceso admin no funciona y el
+  resto se comporta igual.
 - Aviso de privacidad por modo y disclaimer de resultado aproximado.
 - Degradación elegante: sin clave, con el backend caído o con error
   de Google, el modal muestra el mensaje y ofrece el modo gratis.
@@ -39,9 +50,14 @@ y un contador persistente (Vercel KV / Upstash).
 1. En Vercel, proyecto de la demo → Settings → Environment Variables:
    agregar `GEMINI_API_KEY` con la clave de la API de Gemini
    (Production, y Preview si se quiere probar ahí).
-2. Push de este cambio: Vercel redespliega y la función queda viva.
-   Sin la variable, la demo sigue funcionando con el modo gratis y
-   el modo IA avisa que aún no está activado.
+2. Para el acceso de administrador, en el mismo sitio agregar
+   `CAMBIO_LOOK_CLAVE_ADMIN` en Production, con una clave que
+   invente Julio. No se pega en chats ni archivos.
+3. Push de este cambio o redespliegue en Vercel: la función queda
+   viva con ambas variables. Sin `GEMINI_API_KEY`, la demo sigue
+   funcionando con el modo gratis y el modo IA avisa que aún no
+   está activado; sin `CAMBIO_LOOK_CLAVE_ADMIN`, solo falta el
+   acceso de administrador.
 
 ### Estado anterior (diciembre de 2026)
 

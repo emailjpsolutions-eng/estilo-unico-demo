@@ -24,13 +24,17 @@ var FOTO = fotoJpegBase64();
 
 function peticion(opciones) {
   opciones = opciones || {};
+  var cuerpo = opciones.body !== undefined ? opciones.body
+    : { tono: 'Platino', imagen: FOTO, mime: 'image/jpeg' };
+  if (opciones.claveAdmin !== undefined && opciones.body === undefined) {
+    cuerpo = Object.assign({}, cuerpo, { claveAdmin: opciones.claveAdmin });
+  }
   return {
     method: opciones.method || 'POST',
     headers: Object.assign(
       { host: 'estilo-unico-demo.vercel.app', origin: 'https://estilo-unico-demo.vercel.app' },
       opciones.headers || {}),
-    body: opciones.body !== undefined ? opciones.body
-      : { tono: 'Platino', imagen: FOTO, mime: 'image/jpeg' },
+    body: cuerpo,
     socket: { remoteAddress: opciones.ip || '203.0.113.10' }
   };
 }
@@ -65,6 +69,7 @@ function geminiOk() {
 function cargarHandler(env) {
   delete require.cache[require.resolve(RUTA)];
   delete process.env.GEMINI_API_KEY;
+  delete process.env.CAMBIO_LOOK_CLAVE_ADMIN;
   delete process.env.CAMBIO_LOOK_TOPE_DIARIO;
   delete process.env.CAMBIO_LOOK_LIMITE_IP;
   Object.keys(env || {}).forEach(function (k) { process.env[k] = env[k]; });
@@ -138,24 +143,26 @@ async function correr(handler, req) {
     /simulador gratuito/.test(r.cuerpo.mensaje));
   comprobar('no se llamó a Gemini sin clave', llamadas.length === 0);
 
-  console.log('Límite por IP (3/día)');
+  console.log('Límite por IP (2/día)');
   h = cargarHandler({ GEMINI_API_KEY: 'clave-de-prueba' });
   guionGemini = geminiOk;
   var i, ultima;
-  for (i = 0; i < 3; i++) ultima = await correr(h, peticion());
-  comprobar('las 3 primeras generaciones pasan', ultima.statusCode === 200);
+  for (i = 0; i < 2; i++) ultima = await correr(h, peticion());
+  comprobar('las 2 primeras generaciones pasan', ultima.statusCode === 200);
   r = await correr(h, peticion());
-  comprobar('la cuarta desde la misma IP da 429 limite_ip',
+  comprobar('la tercera desde la misma IP da 429 limite_ip',
     r.statusCode === 429 && r.cuerpo.codigo === 'limite_ip');
   r = await correr(h, peticion({ ip: '203.0.113.99' }));
   comprobar('otra IP sí puede generar', r.statusCode === 200);
 
-  console.log('Tope global diario (techo de costo)');
-  h = cargarHandler({ GEMINI_API_KEY: 'clave-de-prueba', CAMBIO_LOOK_TOPE_DIARIO: '2' });
+  console.log('Tope global diario por defecto (20/día, techo de costo)');
+  h = cargarHandler({ GEMINI_API_KEY: 'clave-de-prueba' });
   guionGemini = geminiOk;
-  await correr(h, peticion({ ip: '198.51.100.1' }));
-  await correr(h, peticion({ ip: '198.51.100.2' }));
-  r = await correr(h, peticion({ ip: '198.51.100.3' }));
+  for (i = 0; i < 20; i++) {
+    ultima = await correr(h, peticion({ ip: '198.51.100.' + (i + 1) }));
+  }
+  comprobar('las 20 primeras generaciones pasan', ultima.statusCode === 200);
+  r = await correr(h, peticion({ ip: '198.51.100.21' }));
   comprobar('al llegar al tope global da 429 limite_global aunque rote la IP',
     r.statusCode === 429 && r.cuerpo.codigo === 'limite_global');
   comprobar('el mensaje ofrece el simulador gratuito', /simulador gratuito/.test(r.cuerpo.mensaje));
@@ -181,11 +188,95 @@ async function correr(handler, req) {
   r = await correr(h, peticion());
   comprobar('respuesta sin imagen da 502 error_ia', r.statusCode === 502 && r.cuerpo.codigo === 'error_ia');
   guionGemini = geminiOk;
-  for (i = 0; i < 3; i++) ultima = await correr(h, peticion());
-  comprobar('los errores no consumieron el cupo de la IP (3 éxitos después)',
+  for (i = 0; i < 2; i++) ultima = await correr(h, peticion());
+  comprobar('los errores no consumieron el cupo de la IP (2 éxitos después)',
     ultima.statusCode === 200);
   r = await correr(h, peticion());
-  comprobar('y el cuarto éxito sí choca con el límite', r.statusCode === 429);
+  comprobar('y el tercer éxito sí choca con el límite', r.statusCode === 429);
+
+  console.log('Clave de administrador');
+  var CLAVE_ADMIN_PRUEBA = 'clave-admin-de-prueba';
+  h = cargarHandler({
+    GEMINI_API_KEY: 'clave-de-prueba',
+    CAMBIO_LOOK_CLAVE_ADMIN: CLAVE_ADMIN_PRUEBA
+  });
+  guionGemini = geminiOk;
+  await correr(h, peticion());
+  await correr(h, peticion());
+  r = await correr(h, peticion());
+  comprobar('sin clave, la tercera sigue bloqueada por limite_ip',
+    r.statusCode === 429 && r.cuerpo.codigo === 'limite_ip');
+  r = await correr(h, peticion({ claveAdmin: CLAVE_ADMIN_PRUEBA }));
+  comprobar('con clave correcta supera el límite personal', r.statusCode === 200);
+
+  h = cargarHandler({
+    GEMINI_API_KEY: 'clave-de-prueba',
+    CAMBIO_LOOK_CLAVE_ADMIN: CLAVE_ADMIN_PRUEBA,
+    CAMBIO_LOOK_TOPE_DIARIO: '2'
+  });
+  guionGemini = geminiOk;
+  await correr(h, peticion({ ip: '198.51.100.31' }));
+  r = await correr(h, peticion({ ip: '198.51.100.32', claveAdmin: CLAVE_ADMIN_PRUEBA }));
+  comprobar('la generación admin no consume el tope global', r.statusCode === 200);
+  r = await correr(h, peticion({ ip: '198.51.100.33' }));
+  comprobar('queda cupo público tras la generación admin', r.statusCode === 200);
+  r = await correr(h, peticion({ ip: '198.51.100.34' }));
+  comprobar('el público choca con el tope global lleno',
+    r.statusCode === 429 && r.cuerpo.codigo === 'limite_global');
+  r = await correr(h, peticion({ ip: '198.51.100.35', claveAdmin: CLAVE_ADMIN_PRUEBA }));
+  comprobar('con clave correcta supera el tope global', r.statusCode === 200);
+
+  h = cargarHandler({
+    GEMINI_API_KEY: 'clave-de-prueba',
+    CAMBIO_LOOK_CLAVE_ADMIN: CLAVE_ADMIN_PRUEBA
+  });
+  guionGemini = geminiOk;
+  r = await correr(h, peticion({ claveAdmin: 'clave-equivocada' }));
+  comprobar('clave incorrecta da 401 clave_admin_invalida',
+    r.statusCode === 401 && r.cuerpo.codigo === 'clave_admin_invalida');
+  comprobar('la clave incorrecta no llamó a Gemini', llamadas.length === 0);
+  comprobar('la respuesta no devuelve la clave enviada',
+    JSON.stringify(r.cuerpo).indexOf('clave-equivocada') === -1);
+  await correr(h, peticion());
+  r = await correr(h, peticion());
+  comprobar('el intento fallido no consumió cupo público', r.statusCode === 200);
+
+  h = cargarHandler({
+    GEMINI_API_KEY: 'clave-de-prueba',
+    CAMBIO_LOOK_CLAVE_ADMIN: CLAVE_ADMIN_PRUEBA
+  });
+  guionGemini = geminiOk;
+  for (i = 0; i < 5; i++) {
+    r = await correr(h, peticion({ claveAdmin: 'intento-' + i }));
+  }
+  comprobar('cinco fallos bloquean el acceso admin',
+    r.statusCode === 429 && r.cuerpo.codigo === 'clave_admin_bloqueada');
+  r = await correr(h, peticion({ claveAdmin: CLAVE_ADMIN_PRUEBA }));
+  comprobar('tras el bloqueo ni la clave correcta genera',
+    r.statusCode === 429 && r.cuerpo.codigo === 'clave_admin_bloqueada');
+  comprobar('ningún intento bloqueado llamó a Gemini', llamadas.length === 0);
+
+  h = cargarHandler({ GEMINI_API_KEY: 'clave-de-prueba' });
+  guionGemini = geminiOk;
+  r = await correr(h, peticion({ claveAdmin: CLAVE_ADMIN_PRUEBA }));
+  comprobar('sin variable admin, el acceso no está disponible',
+    r.statusCode === 503 && r.cuerpo.codigo === 'clave_admin_no_disponible');
+  comprobar('sin variable admin no se llamó a Gemini', llamadas.length === 0);
+  r = await correr(h, peticion());
+  comprobar('sin variable admin, el público sigue funcionando', r.statusCode === 200);
+
+  h = cargarHandler({
+    GEMINI_API_KEY: 'clave-de-prueba',
+    CAMBIO_LOOK_CLAVE_ADMIN: CLAVE_ADMIN_PRUEBA
+  });
+  guionGemini = geminiOk;
+  for (i = 0; i < 50; i++) {
+    ultima = await correr(h, peticion({ claveAdmin: CLAVE_ADMIN_PRUEBA }));
+  }
+  comprobar('el modo admin permite 50 generaciones por IP', ultima.statusCode === 200);
+  r = await correr(h, peticion({ claveAdmin: CLAVE_ADMIN_PRUEBA }));
+  comprobar('la generación admin 51 da 429 limite_admin',
+    r.statusCode === 429 && r.cuerpo.codigo === 'limite_admin');
 
   console.log('\n' + pasadas + ' pasadas, ' + falladas + ' falladas');
   process.exit(falladas ? 1 : 0);

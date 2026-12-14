@@ -443,6 +443,18 @@
       .btn-sim-ia:hover:not(:disabled){background:var(--rosa-texto)}
       .btn-sim-ia:disabled{opacity:.45;cursor:not-allowed}
       .sim-ia-restantes{margin:10px 0 0;color:var(--tinta-2);font-size:.92rem;line-height:1.5;text-align:center}
+      .sim-admin{margin-top:6px;text-align:center}
+      .sim-admin[hidden],.sim-admin-form[hidden],.sim-admin-activo[hidden],.sim-admin-enlace[hidden]{display:none}
+      .sim-admin-enlace{min-height:44px;padding:8px 10px;border:0;background:transparent;color:var(--rosa-texto);font-family:var(--sans);font-size:.9rem;font-weight:500;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+      .sim-admin-enlace:hover{color:var(--tinta)}
+      .sim-admin-form{display:flex;gap:10px;justify-content:center;margin-top:4px}
+      .sim-admin-form input{flex:1 1 auto;min-width:0;max-width:300px;min-height:48px;padding:11px 16px;border:1px solid var(--linea);border-radius:999px;background:var(--tarjeta);color:var(--tinta);font-family:var(--sans);font-size:1rem}
+      .sim-admin-form input::placeholder{color:var(--tinta-2)}
+      .sim-admin-activar{flex:none;min-height:48px;padding:11px 22px;background:var(--rosa);color:#fff}
+      .sim-admin-activar:hover{background:var(--rosa-texto)}
+      .sim-admin-activo{margin:0;color:var(--tinta-2);font-size:.9rem;display:flex;align-items:center;justify-content:center;gap:4px;flex-wrap:wrap}
+      .sim-admin-salir{min-height:44px;padding:8px 8px;border:0;background:transparent;color:var(--rosa-texto);font-family:var(--sans);font-size:.9rem;font-weight:600;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+      .sim-admin-salir:hover{color:var(--tinta)}
       .sim-barra{display:flex;gap:12px;padding:14px 20px calc(14px + env(safe-area-inset-bottom,0px));border-top:1px solid var(--linea);background:var(--tarjeta)}
       .sim-barra .btn{flex:1;padding-left:12px;padding-right:12px;font-size:.95rem}
       .sim-btn-descargar{background:var(--rosa);color:#fff}
@@ -854,6 +866,18 @@
             <div class="sim-ia" id="sim-ia">
               <button type="button" class="btn btn-sim-ia" id="sim-generar-ia" disabled>Generar mi look</button>
               <p class="sim-ia-restantes" id="sim-ia-restantes" aria-live="polite"></p>
+              <div class="sim-admin" id="sim-admin" hidden>
+                <button type="button" class="sim-admin-enlace" id="sim-admin-abrir" aria-expanded="false" aria-controls="sim-admin-form">¿Tienes clave de administrador?</button>
+                <form class="sim-admin-form" id="sim-admin-form" hidden>
+                  <label class="sr-only" for="sim-admin-clave">Clave de administrador</label>
+                  <input type="password" id="sim-admin-clave" placeholder="Clave de administrador" autocomplete="off" autocapitalize="none" spellcheck="false" />
+                  <button type="submit" class="btn sim-admin-activar" id="sim-admin-activar">Activar</button>
+                </form>
+                <p class="sim-admin-activo" id="sim-admin-activo" hidden>
+                  <span>Modo administrador activo</span>
+                  <button type="button" class="sim-admin-salir" id="sim-admin-salir">Salir</button>
+                </p>
+              </div>
             </div>
           </div>
           <p class="sim-aviso" id="sim-aviso">En el modo IA tu foto se envía a un servicio de inteligencia artificial de Google para generar el resultado y no se guarda. El resultado es una aproximación: el tono final en el salón puede variar según tu base y el proceso.</p>
@@ -1215,6 +1239,12 @@
         var panelIA = document.getElementById('sim-ia');
         var btnGenerarIA = document.getElementById('sim-generar-ia');
         var restantesIA = document.getElementById('sim-ia-restantes');
+        var adminCaja = document.getElementById('sim-admin');
+        var btnAdminAbrir = document.getElementById('sim-admin-abrir');
+        var formAdmin = document.getElementById('sim-admin-form');
+        var inputAdminClave = document.getElementById('sim-admin-clave');
+        var adminActivo = document.getElementById('sim-admin-activo');
+        var btnAdminSalir = document.getElementById('sim-admin-salir');
         var aviso = document.getElementById('sim-aviso');
         if (!btnAbrir || !overlay || !lienzo) return;
 
@@ -1377,7 +1407,7 @@
         btnUsarGratis.addEventListener('click', function () { cambiarModo('gratis'); });
 
         /* ---------- Modo IA: contador diario en el navegador ---------- */
-        var IA_MAX_DIA = 3;
+        var IA_MAX_DIA = 2;
         var IA_CLAVE = 'estilo-unico-looks-ia';
         function fechaHoy() {
           var f = new Date();
@@ -1398,16 +1428,83 @@
             window.localStorage.setItem(IA_CLAVE, JSON.stringify({ fecha: fechaHoy(), usados: usadosIAHoy() + 1 }));
           } catch (e) { /* sin almacenamiento, el límite del servidor manda */ }
         }
+        /* ---------- Modo administrador ----------
+           La clave vive solo en sessionStorage (se borra al cerrar la
+           pestaña), nunca en localStorage, y solo se envía al generar,
+           en el campo claveAdmin. El acceso se ofrece al llegar al
+           límite personal o cuando el servidor responde limite_ip o
+           limite_global. En modo administrador el contador público no
+           bloquea el botón ni suma por esas generaciones. */
+        var ADMIN_CLAVE_SS = 'estilo-unico-clave-admin';
+        var claveAdminMemoria = '';
+        var limiteServidorIA = false;
+        var adminReintento = false;
+        var formAdminAbierto = false;
+        function claveAdminGuardada() {
+          try {
+            var guardada = window.sessionStorage.getItem(ADMIN_CLAVE_SS) || '';
+            if (guardada) claveAdminMemoria = guardada;
+          } catch (e) { /* sin sessionStorage, vale la memoria de la pestaña */ }
+          return claveAdminMemoria;
+        }
+        function guardarClaveAdmin(clave) {
+          claveAdminMemoria = clave;
+          try { window.sessionStorage.setItem(ADMIN_CLAVE_SS, clave); } catch (e) { /* queda solo en memoria */ }
+        }
+        function borrarClaveAdmin() {
+          claveAdminMemoria = '';
+          formAdminAbierto = false;
+          if (inputAdminClave) inputAdminClave.value = '';
+          try { window.sessionStorage.removeItem(ADMIN_CLAVE_SS); } catch (e) { /* nada que borrar */ }
+        }
+        function actualizarAdminIA(quedan) {
+          if (!adminCaja) return;
+          var admin = !!claveAdminGuardada();
+          var ofrecer = !admin && (quedan <= 0 || limiteServidorIA || adminReintento);
+          adminCaja.hidden = !(admin || ofrecer);
+          adminActivo.hidden = !admin;
+          btnAdminAbrir.hidden = !ofrecer || formAdminAbierto;
+          btnAdminAbrir.setAttribute('aria-expanded', ofrecer && formAdminAbierto ? 'true' : 'false');
+          formAdmin.hidden = !(ofrecer && formAdminAbierto);
+        }
+        if (btnAdminAbrir && formAdmin && inputAdminClave && btnAdminSalir) {
+          btnAdminAbrir.addEventListener('click', function () {
+            formAdminAbierto = true;
+            actualizarBotonIA();
+            inputAdminClave.focus();
+          });
+          formAdmin.addEventListener('submit', function (e) {
+            e.preventDefault();
+            var clave = inputAdminClave.value.trim();
+            inputAdminClave.value = '';
+            if (!clave) { inputAdminClave.focus(); return; }
+            guardarClaveAdmin(clave);
+            adminReintento = false;
+            formAdminAbierto = false;
+            errorCaja.hidden = true;
+            actualizarBotonIA();
+            if (!btnGenerarIA.disabled) btnGenerarIA.focus();
+          });
+          btnAdminSalir.addEventListener('click', function () {
+            borrarClaveAdmin();
+            actualizarBotonIA();
+            if (!adminCaja.hidden && !btnAdminAbrir.hidden) btnAdminAbrir.focus();
+          });
+        }
         function actualizarBotonIA() {
           var quedan = IA_MAX_DIA - usadosIAHoy();
-          if (quedan <= 0) {
+          var admin = !!claveAdminGuardada();
+          if (admin) {
+            restantesIA.textContent = '';
+          } else if (quedan <= 0) {
             restantesIA.textContent = 'Ya usaste tus ' + IA_MAX_DIA + ' looks con IA de hoy. Vuelve mañana, o prueba el simulador gratis en tu teléfono, sin límite.';
           } else if (quedan === 1) {
             restantesIA.textContent = 'Te queda 1 look con IA hoy.';
           } else {
             restantesIA.textContent = 'Te quedan ' + quedan + ' looks con IA hoy.';
           }
-          btnGenerarIA.disabled = generandoIA || !fotoLista || !tonoActual || quedan <= 0;
+          btnGenerarIA.disabled = generandoIA || !fotoLista || !tonoActual || (!admin && quedan <= 0);
+          actualizarAdminIA(quedan);
         }
 
         /* ---------- Modo IA: generar el look ---------- */
@@ -1422,7 +1519,8 @@
 
         function generarLookIA() {
           if (generandoIA || !fotoLista || !tonoActual) return;
-          if (IA_MAX_DIA - usadosIAHoy() <= 0) { actualizarBotonIA(); return; }
+          var claveAdminPedido = claveAdminGuardada();
+          if (!claveAdminPedido && IA_MAX_DIA - usadosIAHoy() <= 0) { actualizarBotonIA(); return; }
           var tonoPedido = tonoActual.nombre;
           var versionPedido = fotoVersion;
           /* La foto ya vive reducida a máximo 900 px en origCanvas; se
@@ -1443,10 +1541,12 @@
 
           var controlador = null;
           var temporizador = null;
+          var cuerpoPedido = { tono: tonoPedido, imagen: base64, mime: 'image/jpeg' };
+          if (claveAdminPedido) cuerpoPedido.claveAdmin = claveAdminPedido;
           var opciones = {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ tono: tonoPedido, imagen: base64, mime: 'image/jpeg' })
+            body: JSON.stringify(cuerpoPedido)
           };
           if (typeof AbortController !== 'undefined') {
             controlador = new AbortController();
@@ -1459,11 +1559,36 @@
               var datos = null;
               try { datos = JSON.parse(textoResp); } catch (e) { datos = null; }
               if (!resp.ok || !datos || datos.ok !== true || typeof datos.imagen !== 'string' || !datos.imagen) {
+                var codigo = '';
+                if (datos) {
+                  var camposCodigo = [datos.codigo, datos.error, datos.code, datos.tipo, datos.motivo];
+                  for (var cc = 0; cc < camposCodigo.length; cc++) {
+                    if (typeof camposCodigo[cc] === 'string' && camposCodigo[cc]) { codigo = camposCodigo[cc]; break; }
+                  }
+                }
                 var mensaje = datos && typeof datos.mensaje === 'string' && datos.mensaje
                   ? datos.mensaje
-                  : 'No pudimos crear tu look con IA esta vez. Puedes intentarlo de nuevo o usar el simulador gratis en tu teléfono.';
+                  : '';
+                if (!codigo && /^(limite_ip|limite_global|clave_admin_invalida|clave_admin_bloqueada|clave_admin_no_disponible)$/.test(mensaje)) {
+                  codigo = mensaje;
+                  mensaje = '';
+                }
+                if (!mensaje) {
+                  if (codigo === 'limite_ip' || codigo === 'limite_global') {
+                    mensaje = 'Ya se alcanzó el límite de looks con IA por hoy. Puedes usar el simulador gratis en tu teléfono, sin límite.';
+                  } else if (codigo === 'clave_admin_invalida') {
+                    mensaje = 'La clave de administrador no es correcta. Puedes intentarlo de nuevo o usar el simulador gratis en tu teléfono.';
+                  } else if (codigo === 'clave_admin_bloqueada') {
+                    mensaje = 'El acceso de administrador está bloqueado por un rato. Puedes usar el simulador gratis en tu teléfono, sin límite.';
+                  } else if (codigo === 'clave_admin_no_disponible') {
+                    mensaje = 'El acceso de administrador no está disponible en este momento. Puedes usar el simulador gratis en tu teléfono, sin límite.';
+                  } else {
+                    mensaje = 'No pudimos crear tu look con IA esta vez. Puedes intentarlo de nuevo o usar el simulador gratis en tu teléfono.';
+                  }
+                }
                 var fallo = new Error(mensaje);
                 fallo.mensajeUsuario = mensaje;
+                fallo.codigo = codigo;
                 throw fallo;
               }
               return datos;
@@ -1481,8 +1606,12 @@
               img.src = 'data:' + (typeof datos.mime === 'string' && datos.mime ? datos.mime : 'image/jpeg') + ';base64,' + limpia;
             });
           }).then(function (img) {
-            /* El contador suma solo cuando la generación tiene éxito. */
-            registrarUsoIA();
+            /* El contador público suma solo cuando la generación tiene
+               éxito y no se hizo en modo administrador. */
+            if (!claveAdminPedido) {
+              registrarUsoIA();
+              limiteServidorIA = false;
+            }
             if (versionPedido === fotoVersion) {
               resultadoIA = { img: img, tono: tonoPedido };
               viendoOriginal = false;
@@ -1494,6 +1623,16 @@
             actualizarDescargar();
             actualizarReserva();
           }).catch(function (err) {
+            var codigoError = err && typeof err.codigo === 'string' ? err.codigo : '';
+            if (codigoError === 'limite_ip' || codigoError === 'limite_global') {
+              limiteServidorIA = true;
+            }
+            if (codigoError === 'clave_admin_invalida' || codigoError === 'clave_admin_bloqueada' || codigoError === 'clave_admin_no_disponible') {
+              /* La clave rechazada se borra y el indicador desaparece;
+                 la foto y el tono elegidos se conservan. */
+              borrarClaveAdmin();
+              adminReintento = true;
+            }
             /* Red caída, 404, 503 o respuesta inválida: el modal sigue
                funcionando y se ofrece el simulador gratis. */
             if (modo === 'ia') {

@@ -17,9 +17,17 @@
    procesa en memoria y no se guarda en ningún sitio.
 
    Control de abuso y de costo (cada generación cuesta ~$0,039):
-   - Tope global diario (defecto 60/día ≈ $2,34/día máximo): es el
+   - Tope global diario (defecto 20/día ≈ $0,78/día máximo): es el
      techo duro de costo aunque roten las IP.
-   - Límite por IP (defecto 3/día).
+   - Límite por IP (defecto 2/día).
+   - Clave de administrador opcional en el campo `claveAdmin`: si
+     coincide con la variable de entorno CAMBIO_LOOK_CLAVE_ADMIN,
+     genera sin el límite por persona ni el tope global público,
+     con un tope propio de 50/día por IP. La clave se compara en
+     tiempo constante, nunca se registra ni se devuelve, y 5
+     intentos fallidos por IP bloquean el acceso admin ese día.
+     Si la variable no está puesta, el acceso admin no funciona y
+     el resto se comporta igual.
    - Verificación de origen: Origin/Referer del mismo dominio.
    - Lista blanca estricta de tonos; el prompt es fijo y solo se
      completa con la descripción del tono de la lista.
@@ -35,13 +43,17 @@
 
 'use strict';
 
+var crypto = require('crypto');
+
 /* ---------- Configuración (ajustable por variables de entorno) ---------- */
 function enteroEnv(nombre, defecto) {
   var v = parseInt(process.env[nombre], 10);
   return Number.isFinite(v) && v > 0 ? v : defecto;
 }
-var TOPE_GLOBAL_DIA = enteroEnv('CAMBIO_LOOK_TOPE_DIARIO', 60);
-var LIMITE_IP_DIA = enteroEnv('CAMBIO_LOOK_LIMITE_IP', 3);
+var TOPE_GLOBAL_DIA = enteroEnv('CAMBIO_LOOK_TOPE_DIARIO', 20);
+var LIMITE_IP_DIA = enteroEnv('CAMBIO_LOOK_LIMITE_IP', 2);
+var LIMITE_ADMIN_IP_DIA = 50;
+var MAX_FALLOS_CLAVE_ADMIN_DIA = 5;
 var MAX_IMAGEN_BYTES = 4 * 1024 * 1024; /* foto ya reducida a 900 px: sobra */
 var MODELO = 'gemini-2.5-flash-image';
 var URL_GEMINI =
@@ -78,7 +90,13 @@ var TONOS = {
 var MIMES_OK = { 'image/jpeg': true, 'image/png': true, 'image/webp': true };
 
 /* ---------- Contadores en memoria (mejor esfuerzo) ---------- */
-var contadores = { fecha: '', global: 0, porIp: Object.create(null) };
+var contadores = {
+  fecha: '',
+  global: 0,
+  porIp: Object.create(null),
+  adminPorIp: Object.create(null),
+  fallosClaveAdminPorIp: Object.create(null)
+};
 
 function fechaHoy() {
   return new Date().toISOString().slice(0, 10); /* día UTC */
@@ -86,7 +104,13 @@ function fechaHoy() {
 function rotarDia() {
   var hoy = fechaHoy();
   if (contadores.fecha !== hoy) {
-    contadores = { fecha: hoy, global: 0, porIp: Object.create(null) };
+    contadores = {
+      fecha: hoy,
+      global: 0,
+      porIp: Object.create(null),
+      adminPorIp: Object.create(null),
+      fallosClaveAdminPorIp: Object.create(null)
+    };
   }
 }
 
@@ -170,6 +194,14 @@ function promptPara(tono) {
     'Photorealistic result, as if done in a professional beauty salon.';
 }
 
+/* Comparación en tiempo constante sobre resúmenes de igual longitud:
+   no revela por temporización ni la clave ni cuánto mide. */
+function claveAdminValida(recibida, esperada) {
+  var a = crypto.createHash('sha256').update(recibida, 'utf8').digest();
+  var b = crypto.createHash('sha256').update(esperada, 'utf8').digest();
+  return crypto.timingSafeEqual(a, b);
+}
+
 /* ---------- Manejador ---------- */
 module.exports = async function handler(req, res) {
   if (req.method !== 'POST') {
@@ -220,18 +252,67 @@ module.exports = async function handler(req, res) {
 
   rotarDia();
   var ip = ipDe(req);
-  if (contadores.global >= TOPE_GLOBAL_DIA) {
-    return error(res, 429, 'limite_global',
-      'El modo IA alcanzó su límite de hoy. Prueba el simulador gratuito o vuelve mañana.');
-  }
-  if ((contadores.porIp[ip] || 0) >= LIMITE_IP_DIA) {
-    return error(res, 429, 'limite_ip',
-      'Ya generaste tus looks con IA de hoy. Puedes seguir probando tonos con el simulador gratuito, sin límite.');
+
+  /* Acceso de administrador: solo si viene una clave en el cuerpo.
+     Sin clave, todo sigue por los límites públicos de siempre. */
+  var claveAdmin = cuerpo.claveAdmin;
+  var quiereAdmin = claveAdmin !== undefined && claveAdmin !== null && claveAdmin !== '';
+  var esAdmin = false;
+  if (quiereAdmin) {
+    var claveEsperada = process.env.CAMBIO_LOOK_CLAVE_ADMIN;
+    if (!claveEsperada) {
+      return error(res, 503, 'clave_admin_no_disponible',
+        'El acceso de administrador no está activado en esta demo. Puedes usar el simulador gratuito.');
+    }
+    if ((contadores.fallosClaveAdminPorIp[ip] || 0) >= MAX_FALLOS_CLAVE_ADMIN_DIA) {
+      return error(res, 429, 'clave_admin_bloqueada',
+        'Demasiados intentos con clave de administrador por hoy. Prueba el simulador gratuito o vuelve mañana.');
+    }
+    if (typeof claveAdmin !== 'string' || claveAdmin.length > 256 ||
+        !claveAdminValida(claveAdmin, claveEsperada)) {
+      contadores.fallosClaveAdminPorIp[ip] =
+        (contadores.fallosClaveAdminPorIp[ip] || 0) + 1;
+      if (contadores.fallosClaveAdminPorIp[ip] >= MAX_FALLOS_CLAVE_ADMIN_DIA) {
+        return error(res, 429, 'clave_admin_bloqueada',
+          'Demasiados intentos con clave de administrador por hoy. Prueba el simulador gratuito o vuelve mañana.');
+      }
+      return error(res, 401, 'clave_admin_invalida',
+        'La clave de administrador no es válida. Revisa e inténtalo de nuevo, o usa el simulador gratuito.');
+    }
+    esAdmin = true;
+    if ((contadores.adminPorIp[ip] || 0) >= LIMITE_ADMIN_IP_DIA) {
+      return error(res, 429, 'limite_admin',
+        'El modo administrador alcanzó su límite de hoy. Prueba el simulador gratuito o vuelve mañana.');
+    }
   }
 
-  /* Se reserva el cupo antes de llamar; si Google falla, se devuelve. */
-  contadores.global += 1;
-  contadores.porIp[ip] = (contadores.porIp[ip] || 0) + 1;
+  if (!esAdmin) {
+    if (contadores.global >= TOPE_GLOBAL_DIA) {
+      return error(res, 429, 'limite_global',
+        'El modo IA alcanzó su límite de hoy. Prueba el simulador gratuito o vuelve mañana.');
+    }
+    if ((contadores.porIp[ip] || 0) >= LIMITE_IP_DIA) {
+      return error(res, 429, 'limite_ip',
+        'Ya generaste tus looks con IA de hoy. Puedes seguir probando tonos con el simulador gratuito, sin límite.');
+    }
+  }
+
+  /* Se reserva el cupo antes de llamar; si Google falla, se devuelve.
+     El modo administrador no consume cupo público: lleva el suyo. */
+  if (esAdmin) {
+    contadores.adminPorIp[ip] = (contadores.adminPorIp[ip] || 0) + 1;
+  } else {
+    contadores.global += 1;
+    contadores.porIp[ip] = (contadores.porIp[ip] || 0) + 1;
+  }
+  function devolverCupo() {
+    if (esAdmin) {
+      contadores.adminPorIp[ip] -= 1;
+    } else {
+      contadores.global -= 1;
+      contadores.porIp[ip] -= 1;
+    }
+  }
 
   var controlador = new AbortController();
   var temporizador = setTimeout(function () { controlador.abort(); }, 55000);
@@ -256,16 +337,14 @@ module.exports = async function handler(req, res) {
     });
   } catch (e) {
     clearTimeout(temporizador);
-    contadores.global -= 1;
-    contadores.porIp[ip] -= 1;
+    devolverCupo();
     return error(res, 502, 'error_ia',
       'La IA no respondió a tiempo. Prueba de nuevo o usa el simulador gratuito.');
   }
   clearTimeout(temporizador);
 
   if (!respuesta.ok) {
-    contadores.global -= 1;
-    contadores.porIp[ip] -= 1;
+    devolverCupo();
     /* No se devuelve el detalle de Google: puede traer datos de la cuenta. */
     return error(res, 502, 'error_ia',
       'La IA no pudo generar tu look esta vez. Prueba de nuevo o usa el simulador gratuito.');
@@ -275,8 +354,7 @@ module.exports = async function handler(req, res) {
   try {
     datos = await respuesta.json();
   } catch (e) {
-    contadores.global -= 1;
-    contadores.porIp[ip] -= 1;
+    devolverCupo();
     return error(res, 502, 'error_ia',
       'La IA no pudo generar tu look esta vez. Prueba de nuevo o usa el simulador gratuito.');
   }
@@ -297,8 +375,7 @@ module.exports = async function handler(req, res) {
     }
   }
   if (!salida) {
-    contadores.global -= 1;
-    contadores.porIp[ip] -= 1;
+    devolverCupo();
     return error(res, 502, 'error_ia',
       'La IA no pudo generar tu look con esta foto. Prueba con otra, de frente y con el cabello visible, o usa el simulador gratuito.');
   }

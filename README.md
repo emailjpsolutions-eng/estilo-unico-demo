@@ -17,8 +17,18 @@ Dos modos en el mismo modal: gratuito en el teléfono (MediaPipe, la foto
 nunca se sube) y con IA (Gemini `gemini-2.5-flash-image`, resultado más
 realista). El modo IA llama a `api/cambio-look.js`, que lee la clave de la
 variable de entorno `GEMINI_API_KEY` de Vercel: la clave nunca va en el
-código. Topes de costo: 60 generaciones/día en total y 3/día por IP y por
+código. Topes de costo: 20 generaciones/día en total y 2/día por IP y por
 navegador; al llegar a un tope, el modal ofrece el simulador gratuito.
+Al llegar al límite, también ofrece acceso con clave de administrador:
+la clave vive solo en la variable de entorno `CAMBIO_LOOK_CLAVE_ADMIN`
+de Vercel y, en el navegador, solo en `sessionStorage`. Con clave
+válida se genera sin el límite por persona ni el tope global público,
+con tope propio de 50/día por IP y bloqueo tras 5 intentos fallidos
+por IP en el día. Sin esa variable, el acceso admin no funciona y el
+resto se comporta igual. Para activarlo, Julio crea
+`CAMBIO_LOOK_CLAVE_ADMIN` en Vercel → Settings → Environment
+Variables → Production, con una clave que él invente, y redespliega
+o espera al próximo push.
 Sin la variable configurada, la demo funciona igual con el modo gratis.
 Detalle y límites en `mejoras.md`.
 
