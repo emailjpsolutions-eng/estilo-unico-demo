@@ -57,7 +57,11 @@
      fijo y solo se completa con la descripción del tono o del
      corte de la lista. En corte se conserva cara, identidad,
      color de pelo, tono de piel, ropa y fondo; solo cambia el
-     corte/peinado/textura. Límite honesto del modelo: acortar
+     corte/peinado/textura. Ambos prompts prohíben además
+     embellecer, retocar la piel o adelgazar el rostro: rasgos,
+     edad aparente, expresión y textura natural exactos, para
+     que la clienta se reconozca sin retoque. Límite honesto
+     del modelo: acortar
      funciona mejor que alargar y el flequillo y los recogidos
      son delicados; es una vista previa aproximada.
 
@@ -262,11 +266,21 @@ function firmaOk(buf, mime) {
   return false;
 }
 
+/* Refuerzo anti-embellecimiento, compartido por color y corte:
+   el modelo tiende a estilizar el rostro y eso puede molestar
+   a la clienta; se le prohíbe explícitamente. */
+var SIN_RETOQUE =
+  'Do not beautify, retouch or smooth the skin, and do not slim ' +
+  'or reshape the face: keep her exact facial features, apparent ' +
+  'age, expression and natural skin texture, so she remains ' +
+  'clearly the same person. ';
+
 function promptPara(tono) {
   var t = TONOS[tono];
   return 'Change only the hair color to ' + t.descripcion +
     ' (approximately ' + t.hex + '). Keep the same hairstyle, length, ' +
     'face, identity, skin tone, clothing and background exactly the same. ' +
+    SIN_RETOQUE +
     'Photorealistic result, as if done in a professional beauty salon.';
 }
 
@@ -275,6 +289,7 @@ function promptCortePara(corte) {
   return 'Change only the hairstyle to ' + c.descripcion +
     '. Keep the same face, identity, hair color, skin tone, clothing ' +
     'and background exactly the same. ' +
+    SIN_RETOQUE +
     'Photorealistic result, as if done in a professional beauty salon.';
 }
 

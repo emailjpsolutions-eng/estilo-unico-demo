@@ -97,6 +97,10 @@ async function correr(handler, req) {
   comprobar('el prompt es la plantilla fija con el tono de la lista',
     prompt.indexOf('platinum blonde') !== -1 && prompt.indexOf('#E8E6DF') !== -1 &&
     prompt.indexOf('Keep the same hairstyle') !== -1);
+  comprobar('el prompt de color prohíbe embellecer o adelgazar el rostro',
+    prompt.indexOf('Do not beautify, retouch or smooth the skin') !== -1 &&
+    prompt.indexOf('do not slim or reshape the face') !== -1 &&
+    prompt.indexOf('exact facial features, apparent age, expression and natural skin texture') !== -1);
   comprobar('la clave va en cabecera, no en la URL',
     llamadas[0].opciones.headers['x-goog-api-key'] === 'clave-de-prueba' &&
     llamadas[0].url.indexOf('clave-de-prueba') === -1);
@@ -335,6 +339,10 @@ async function correr(handler, req) {
     promptUltimaLlamada().indexOf('jawline') !== -1);
   comprobar('el prompt conserva cara, identidad y color de pelo',
     promptUltimaLlamada().indexOf('Keep the same face, identity, hair color') !== -1);
+  comprobar('el prompt de corte prohíbe embellecer o adelgazar el rostro',
+    promptUltimaLlamada().indexOf('Do not beautify, retouch or smooth the skin') !== -1 &&
+    promptUltimaLlamada().indexOf('do not slim or reshape the face') !== -1 &&
+    promptUltimaLlamada().indexOf('exact facial features, apparent age, expression and natural skin texture') !== -1);
 
   console.log('Las 24 opciones de la lista blanca generan (con clave admin, sin agotar cupo público)');
   var CATALOGO_CORTES = [
