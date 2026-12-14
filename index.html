@@ -431,6 +431,18 @@
       .sim-intensidad label{display:flex;justify-content:space-between;font-weight:600;margin-bottom:4px}
       .sim-intensidad input[type="range"]{width:100%;min-height:44px;accent-color:var(--rosa-texto);cursor:pointer}
       .sim-aviso{font-size:.82rem;color:var(--tinta-2);margin:20px 0 0;line-height:1.55}
+      .sim-modos{padding:14px 20px;background:var(--tarjeta);border-bottom:1px solid var(--linea)}
+      .sim-modos-track{display:flex;gap:4px;padding:4px;background:var(--rosa-suave);border:1px solid var(--linea);border-radius:999px}
+      .sim-modo{flex:1;min-height:48px;padding:10px 8px;border:0;border-radius:999px;background:transparent;color:var(--tinta-2);font-family:var(--sans);font-size:.95rem;font-weight:600;cursor:pointer;transition:background .18s ease,color .18s ease}
+      .sim-modo:hover{color:var(--rosa-texto)}
+      .sim-modo[aria-pressed="true"]{background:var(--rosa-texto);color:#fff}
+      @media (max-width:420px){ .sim-modo{font-size:.86rem;padding-left:4px;padding-right:4px} }
+      .sim-ia{margin-top:20px}
+      .sim-ia[hidden],.sim-intensidad[hidden],.btn[hidden]{display:none}
+      .btn-sim-ia{width:100%;background:var(--rosa);color:#fff}
+      .btn-sim-ia:hover:not(:disabled){background:var(--rosa-texto)}
+      .btn-sim-ia:disabled{opacity:.45;cursor:not-allowed}
+      .sim-ia-restantes{margin:10px 0 0;color:var(--tinta-2);font-size:.92rem;line-height:1.5;text-align:center}
       .sim-barra{display:flex;gap:12px;padding:14px 20px calc(14px + env(safe-area-inset-bottom,0px));border-top:1px solid var(--linea);background:var(--tarjeta)}
       .sim-barra .btn{flex:1;padding-left:12px;padding-right:12px;font-size:.95rem}
       .sim-btn-descargar{background:var(--rosa);color:#fff}
@@ -596,7 +608,7 @@
           <div class="sim-banner reveal">
             <div class="sim-banner-txt">
               <h2>¿Cómo te quedaría otro color?</h2>
-              <p>Sube tu foto, elige un tono y mira cómo te queda. Tu foto no sale de tu teléfono.</p>
+              <p>Sube tu foto, elige un tono y mira cómo te queda: gratis en tu teléfono o con IA para un resultado más realista.</p>
             </div>
             <button type="button" class="btn btn-sim" id="btn-abrir-sim">Prueba tu color</button>
           </div>
@@ -806,6 +818,12 @@
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/></svg>
           </button>
         </div>
+        <div class="sim-modos">
+          <div class="sim-modos-track" role="group" aria-label="Modo del simulador">
+            <button type="button" class="sim-modo" id="sim-modo-ia" aria-pressed="true">Con IA · más realista</button>
+            <button type="button" class="sim-modo" id="sim-modo-gratis" aria-pressed="false">Gratis en tu teléfono</button>
+          </div>
+        </div>
         <div class="sim-cuerpo">
           <div class="sim-vacio" id="sim-vacio">
             <p class="sim-vacio-tit">Tu foto, tu próximo color</p>
@@ -816,6 +834,7 @@
           <div class="sim-error" id="sim-error" hidden>
             <p id="sim-error-texto">No pudimos cargar el simulador. Revisa tu conexión a internet e inténtalo de nuevo.</p>
             <button type="button" class="btn sim-btn-borde" id="sim-reintentar">Reintentar</button>
+            <button type="button" class="btn sim-btn-borde" id="sim-usar-gratis" hidden>Usar el simulador gratis</button>
           </div>
           <figure class="sim-foto" id="sim-foto" hidden>
             <canvas id="sim-canvas" aria-label="Tu foto con el color de cabello simulado"></canvas>
@@ -828,12 +847,16 @@
             </div>
             <p class="sim-tono-nombre" id="sim-tono-nombre">Elige un tono para ver cómo te queda.</p>
             <div id="sim-familias"></div>
-            <div class="sim-intensidad">
+            <div class="sim-intensidad" id="sim-intensidad" hidden>
               <label for="sim-rango">Intensidad <span id="sim-rango-valor">85%</span></label>
               <input type="range" id="sim-rango" min="0" max="100" step="1" value="85" />
             </div>
+            <div class="sim-ia" id="sim-ia">
+              <button type="button" class="btn btn-sim-ia" id="sim-generar-ia" disabled>Generar mi look con IA</button>
+              <p class="sim-ia-restantes" id="sim-ia-restantes" aria-live="polite"></p>
+            </div>
           </div>
-          <p class="sim-aviso">Tu foto nunca se sube a ningún servidor ni se guarda: todo el procesamiento ocurre en tu teléfono. Esto es una simulación y el resultado real puede variar; no predice cómo aclara el decolorante en cabello oscuro.</p>
+          <p class="sim-aviso" id="sim-aviso">En el modo IA tu foto se envía a un servicio de inteligencia artificial de Google para generar el resultado y no se guarda. El resultado es una aproximación: el tono final en el salón puede variar según tu base y el proceso.</p>
         </div>
         <div class="sim-barra">
           <button type="button" class="btn sim-btn-descargar" id="sim-descargar" disabled>Descargar resultado</button>
@@ -1141,9 +1164,11 @@
 
     <script>
       /* ============ Simulador de color de cabello ============
-         Todo ocurre en el dispositivo: la foto nunca se sube ni se guarda.
-         La segmentación usa MediaPipe Tasks Vision (Apache 2.0), cargado
-         solo la primera vez que se abre el modal. */
+         Dos modos comparten foto, paleta, antes/después, descarga y
+         reserva: «Con IA» pide el resultado a POST /api/cambio-look (la
+         clave vive en el servidor, nunca en esta página) y «Gratis»
+         tiñe en el dispositivo con MediaPipe Tasks Vision (Apache 2.0),
+         que solo se descarga cuando el modo gratis está activo. */
       (function () {
         var FAMILIAS = [
           { nombre: 'Rubios', tonos: [['Platino', '#E8E6DF'], ['Rubio ceniza', '#C9B99A'], ['Rubio dorado', '#D9B36A'], ['Rubio miel', '#C08A3E'], ['Rubio fresa', '#D08A5E']] },
@@ -1183,6 +1208,14 @@
         var rangoValor = document.getElementById('sim-rango-valor');
         var btnDescargar = document.getElementById('sim-descargar');
         var btnReservar = document.getElementById('sim-reservar');
+        var btnModoIA = document.getElementById('sim-modo-ia');
+        var btnModoGratis = document.getElementById('sim-modo-gratis');
+        var btnUsarGratis = document.getElementById('sim-usar-gratis');
+        var intensidadCaja = document.getElementById('sim-intensidad');
+        var panelIA = document.getElementById('sim-ia');
+        var btnGenerarIA = document.getElementById('sim-generar-ia');
+        var restantesIA = document.getElementById('sim-ia-restantes');
+        var aviso = document.getElementById('sim-aviso');
         if (!btnAbrir || !overlay || !lienzo) return;
 
         /* ---------- Conversión de color ----------
@@ -1234,6 +1267,12 @@
         var viendoOriginal = false;
         var originalFijado = false;
         var pinturaPendiente = false;
+        var modo = 'ia';            /* 'ia' (por defecto) o 'gratis' */
+        var resultadoIA = null;     /* { img, tono } del último look generado */
+        var generandoIA = false;
+        var fotoVersion = 0;        /* sube con cada foto nueva */
+        var mascaraFotoVersion = -1;/* foto para la que ya se segmentó */
+        var segmentando = false;
 
         /* ---------- Muestras de tonos ---------- */
         var botonesTono = [];
@@ -1268,17 +1307,209 @@
           tonoActual = { nombre: nombre, r: lin[0], g: lin[1], b: lin[2], y: Math.max(0.004, luminanciaLin(lin[0], lin[1], lin[2])) };
           botonesTono.forEach(function (b) { b.setAttribute('aria-pressed', b === boton ? 'true' : 'false'); });
           tonoNombre.textContent = 'Tono: ' + nombre;
+          /* Elegir tono no genera nada con IA (cada generación cuesta):
+             solo habilita el botón. El resultado IA anterior se conserva
+             hasta generar de nuevo. */
           prepararRecolor();
           pintar();
           actualizarReserva();
+          actualizarBotonIA();
         }
 
         function actualizarReserva() {
-          var msg = tonoActual
-            ? 'Hola, quiero reservar una cita en Estilo Único. Me probé el tono ' + tonoActual.nombre + ' en el simulador y me encantó.'
-            : 'Hola, quiero reservar una cita en Estilo Único.';
+          var msg;
+          if (modo === 'ia' && resultadoIA) {
+            msg = 'Hola, quiero reservar una cita en Estilo Único. Me probé el tono ' + resultadoIA.tono + ' con IA en el simulador y me encantó.';
+          } else if (tonoActual) {
+            msg = 'Hola, quiero reservar una cita en Estilo Único. Me probé el tono ' + tonoActual.nombre + ' en el simulador y me encantó.';
+          } else {
+            msg = 'Hola, quiero reservar una cita en Estilo Único.';
+          }
           btnReservar.href = 'https://wa.me/jpsolutions?text=' + encodeURIComponent(msg);
         }
+
+        /* ---------- Modos: IA y gratis ---------- */
+        var AVISO_IA = 'En el modo IA tu foto se envía a un servicio de inteligencia artificial de Google para generar el resultado y no se guarda. El resultado es una aproximación: el tono final en el salón puede variar según tu base y el proceso.';
+        var AVISO_GRATIS = 'Tu foto nunca se sube a ningún servidor ni se guarda: todo el procesamiento ocurre en tu teléfono. Esto es una simulación y el resultado real puede variar; no predice cómo aclara el decolorante en cabello oscuro.';
+
+        function sincronizarModo() {
+          btnModoIA.setAttribute('aria-pressed', modo === 'ia' ? 'true' : 'false');
+          btnModoGratis.setAttribute('aria-pressed', modo === 'gratis' ? 'true' : 'false');
+          intensidadCaja.hidden = modo === 'ia';
+          panelIA.hidden = modo !== 'ia';
+          aviso.textContent = modo === 'ia' ? AVISO_IA : AVISO_GRATIS;
+        }
+
+        function actualizarDescargar() {
+          /* En modo IA se descarga el resultado generado; antes de
+             generarlo no hay nada que descargar. */
+          btnDescargar.disabled = !fotoLista || (modo === 'ia' && !resultadoIA);
+        }
+
+        function precargarGratis() {
+          if (segmentador || cargando) return;
+          mostrarEstado('Preparando el simulador…');
+          cargarSegmentador().then(function () {
+            if (!fotoLista && modo === 'gratis') ocultarEstado();
+          }).catch(function (err) {
+            if (!fotoLista && modo === 'gratis') mostrarError(err);
+          });
+        }
+
+        function cambiarModo(nuevo) {
+          modo = nuevo;
+          sincronizarModo();
+          errorCaja.hidden = true;
+          if (!generandoIA) ocultarEstado();
+          if (fotoLista) pintar();
+          if (modo === 'gratis') {
+            /* MediaPipe solo se descarga con el modo gratis activo; si ya
+               hay foto sin segmentar, se segmenta en este momento. */
+            if (fotoLista && mascaraFotoVersion !== fotoVersion && !segmentando) segmentarFoto();
+            else if (!fotoLista) precargarGratis();
+          }
+          actualizarBotonIA();
+          actualizarDescargar();
+          actualizarReserva();
+        }
+        btnModoIA.addEventListener('click', function () { cambiarModo('ia'); });
+        btnModoGratis.addEventListener('click', function () { cambiarModo('gratis'); });
+        btnUsarGratis.addEventListener('click', function () { cambiarModo('gratis'); });
+
+        /* ---------- Modo IA: contador diario en el navegador ---------- */
+        var IA_MAX_DIA = 3;
+        var IA_CLAVE = 'estilo-unico-looks-ia';
+        function fechaHoy() {
+          var f = new Date();
+          function dos(n) { return (n < 10 ? '0' : '') + n; }
+          return f.getFullYear() + '-' + dos(f.getMonth() + 1) + '-' + dos(f.getDate());
+        }
+        function usadosIAHoy() {
+          try {
+            var datos = JSON.parse(window.localStorage.getItem(IA_CLAVE) || 'null');
+            if (datos && datos.fecha === fechaHoy() && typeof datos.usados === 'number') {
+              return Math.max(0, Math.min(IA_MAX_DIA, datos.usados));
+            }
+          } catch (e) { /* almacenamiento no disponible: se cuenta desde cero */ }
+          return 0;
+        }
+        function registrarUsoIA() {
+          try {
+            window.localStorage.setItem(IA_CLAVE, JSON.stringify({ fecha: fechaHoy(), usados: usadosIAHoy() + 1 }));
+          } catch (e) { /* sin almacenamiento, el límite del servidor manda */ }
+        }
+        function actualizarBotonIA() {
+          var quedan = IA_MAX_DIA - usadosIAHoy();
+          if (quedan <= 0) {
+            restantesIA.textContent = 'Ya usaste tus ' + IA_MAX_DIA + ' looks con IA de hoy. Vuelve mañana, o prueba el simulador gratis en tu teléfono, sin límite.';
+          } else if (quedan === 1) {
+            restantesIA.textContent = 'Te queda 1 look con IA hoy.';
+          } else {
+            restantesIA.textContent = 'Te quedan ' + quedan + ' looks con IA hoy.';
+          }
+          btnGenerarIA.disabled = generandoIA || !fotoLista || !tonoActual || quedan <= 0;
+        }
+
+        /* ---------- Modo IA: generar el look ---------- */
+        function mostrarErrorIA(mensaje) {
+          ocultarEstado();
+          var texto = document.getElementById('sim-error-texto');
+          if (texto) texto.textContent = mensaje;
+          btnReintentar.hidden = true;
+          btnUsarGratis.hidden = false;
+          errorCaja.hidden = false;
+        }
+
+        function generarLookIA() {
+          if (generandoIA || !fotoLista || !tonoActual) return;
+          if (IA_MAX_DIA - usadosIAHoy() <= 0) { actualizarBotonIA(); return; }
+          var tonoPedido = tonoActual.nombre;
+          var versionPedido = fotoVersion;
+          /* La foto ya vive reducida a máximo 900 px en origCanvas; se
+             pasa a JPEG en base64 sin prefijo data:. */
+          var envio = document.createElement('canvas');
+          envio.width = W;
+          envio.height = H;
+          var ectx = envio.getContext('2d');
+          ectx.fillStyle = '#ffffff';
+          ectx.fillRect(0, 0, W, H);
+          ectx.drawImage(origCanvas, 0, 0);
+          var base64 = envio.toDataURL('image/jpeg', 0.9).split(',')[1] || '';
+
+          generandoIA = true;
+          errorCaja.hidden = true;
+          actualizarBotonIA();
+          mostrarEstado('Creando tu look con IA… puede tardar unos segundos');
+
+          var controlador = null;
+          var temporizador = null;
+          var opciones = {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ tono: tonoPedido, imagen: base64, mime: 'image/jpeg' })
+          };
+          if (typeof AbortController !== 'undefined') {
+            controlador = new AbortController();
+            opciones.signal = controlador.signal;
+            temporizador = setTimeout(function () { controlador.abort(); }, 120000);
+          }
+
+          fetch('/api/cambio-look', opciones).then(function (resp) {
+            return resp.text().then(function (textoResp) {
+              var datos = null;
+              try { datos = JSON.parse(textoResp); } catch (e) { datos = null; }
+              if (!resp.ok || !datos || datos.ok !== true || typeof datos.imagen !== 'string' || !datos.imagen) {
+                var mensaje = datos && typeof datos.mensaje === 'string' && datos.mensaje
+                  ? datos.mensaje
+                  : 'No pudimos crear tu look con IA esta vez. Puedes intentarlo de nuevo o usar el simulador gratis en tu teléfono.';
+                var fallo = new Error(mensaje);
+                fallo.mensajeUsuario = mensaje;
+                throw fallo;
+              }
+              return datos;
+            });
+          }).then(function (datos) {
+            return new Promise(function (resolver, rechazar) {
+              var img = new Image();
+              img.onload = function () { resolver(img); };
+              img.onerror = function () {
+                var falloImg = new Error('resultado ilegible');
+                falloImg.mensajeUsuario = 'No pudimos mostrar el resultado con IA. Puedes intentarlo de nuevo o usar el simulador gratis en tu teléfono.';
+                rechazar(falloImg);
+              };
+              var limpia = datos.imagen.replace(/^data:[^,]*,/, '');
+              img.src = 'data:' + (typeof datos.mime === 'string' && datos.mime ? datos.mime : 'image/jpeg') + ';base64,' + limpia;
+            });
+          }).then(function (img) {
+            /* El contador suma solo cuando la generación tiene éxito. */
+            registrarUsoIA();
+            if (versionPedido === fotoVersion) {
+              resultadoIA = { img: img, tono: tonoPedido };
+              viendoOriginal = false;
+              originalFijado = false;
+              btnAlternar.setAttribute('aria-pressed', 'false');
+              pintar();
+            }
+            ocultarEstado();
+            actualizarDescargar();
+            actualizarReserva();
+          }).catch(function (err) {
+            /* Red caída, 404, 503 o respuesta inválida: el modal sigue
+               funcionando y se ofrece el simulador gratis. */
+            if (modo === 'ia') {
+              mostrarErrorIA(err && err.mensajeUsuario
+                ? err.mensajeUsuario
+                : 'No pudimos crear tu look con IA esta vez. Puedes intentarlo de nuevo o usar el simulador gratis en tu teléfono.');
+            } else {
+              ocultarEstado();
+            }
+          }).then(function () {
+            if (temporizador) clearTimeout(temporizador);
+            generandoIA = false;
+            actualizarBotonIA();
+          });
+        }
+        btnGenerarIA.addEventListener('click', generarLookIA);
 
         /* ---------- Recoloreado ----------
            El color nuevo se construye por píxel en luz lineal:
@@ -1394,6 +1625,23 @@
 
         function pintar() {
           if (!origData) return;
+          if (modo === 'ia') {
+            /* Antes/después en modo IA: foto original o resultado
+               generado, cada uno en su tamaño. */
+            if (viendoOriginal || !resultadoIA) {
+              if (lienzo.width !== W || lienzo.height !== H) { lienzo.width = W; lienzo.height = H; }
+              ctx.putImageData(origData, 0, 0);
+            } else {
+              var imgIA = resultadoIA.img;
+              if (lienzo.width !== imgIA.naturalWidth || lienzo.height !== imgIA.naturalHeight) {
+                lienzo.width = imgIA.naturalWidth;
+                lienzo.height = imgIA.naturalHeight;
+              }
+              ctx.drawImage(imgIA, 0, 0);
+            }
+            return;
+          }
+          if (lienzo.width !== W || lienzo.height !== H) { lienzo.width = W; lienzo.height = H; }
           if (viendoOriginal || !recoloreado || !mascara) {
             ctx.putImageData(origData, 0, 0);
             return;
@@ -1577,6 +1825,9 @@
           return /Preparando|Descargando|Cargando el modelo|Detectando/.test(texto);
         }
         function mostrarEstado(texto) {
+          /* Los mensajes de carga de MediaPipe no aparecen en modo IA,
+             aunque la descarga siga en segundo plano tras cambiar. */
+          if (modo === 'ia' && esMensajeCarga(texto)) return;
           errorCaja.hidden = true;
           estado.textContent = texto;
           estado.hidden = false;
@@ -1606,21 +1857,36 @@
               ? 'El simulador tardó demasiado en cargar y detuvimos la espera para que no se quedara pensando. Suele pasar con la conexión lenta o cuando el navegador no puede usar la aceleración gráfica. Toca «Reintentar»: lo intentamos de nuevo de otra forma.'
               : 'No pudimos cargar el simulador. Revisa tu conexión a internet e inténtalo de nuevo.';
           }
+          btnReintentar.hidden = false;
+          btnUsarGratis.hidden = true;
           errorCaja.hidden = false;
         }
 
         function segmentarFoto() {
+          /* El segmentador trabaja sobre la foto original en su tamaño,
+             no sobre un resultado IA que esté en el lienzo. */
+          if (fotoLista && origData) {
+            if (lienzo.width !== W || lienzo.height !== H) { lienzo.width = W; lienzo.height = H; }
+            ctx.putImageData(origData, 0, 0);
+          }
+          segmentando = true;
           mostrarEstado('Preparando el simulador…');
           cargarSegmentador().then(function (seg) {
             return detectar(seg, false);
           }).catch(function (err) {
-            mostrarError(err);
+            if (modo === 'gratis') mostrarError(err);
+          }).then(function () {
+            segmentando = false;
           });
         }
 
         function detectar(seg, yaReintentoCPU) {
+          var versionDetectar = fotoVersion;
           mostrarEstado('Detectando tu cabello…');
           return new Promise(function (res) { setTimeout(res, 40); }).then(function () {
+            if (versionDetectar !== fotoVersion) return; /* foto nueva: su flujo manda */
+            if (lienzo.width !== W || lienzo.height !== H) { lienzo.width = W; lienzo.height = H; }
+            ctx.putImageData(origData, 0, 0);
             var resultado = seg.segment(lienzo);
             var mask = resultado.categoryMask;
             var datos = mask.getAsUint8Array();
@@ -1641,12 +1907,16 @@
               /* Con GPU algunos navegadores devuelven la máscara vacía aunque
                  la foto tenga cabello: se reintenta una vez con CPU. */
               if (!yaReintentoCPU && segmentadorDelegate === 'GPU') {
+                pintar();
                 return cargarSegmentador('CPU').then(function (segCPU) {
                   return detectar(segCPU, true);
                 });
               }
               mascara = null;
-              mostrarEstado('No detectamos cabello en esta foto. Prueba con otra: de frente, con buena luz y el cabello visible.');
+              mascaraFotoVersion = versionDetectar;
+              if (modo === 'gratis') {
+                mostrarEstado('No detectamos cabello en esta foto. Prueba con otra: de frente, con buena luz y el cabello visible.');
+              }
               pintar();
               return;
             }
@@ -1664,9 +1934,10 @@
               var mv = Math.min(cruda[mp], suave[mp]);
               mascara[mp] = mv * mv * (3 - 2 * mv);
             }
+            mascaraFotoVersion = versionDetectar;
             calcularRefCabello();
             prepararRecolor();
-            ocultarEstado();
+            if (modo === 'gratis') ocultarEstado();
             pintar();
           });
         }
@@ -1715,15 +1986,24 @@
             mascara = null;
             refCabello = 0;
             fotoLista = true;
+            fotoVersion++;
+            resultadoIA = null;   /* foto nueva: fuera el look IA anterior */
             viendoOriginal = false;
             originalFijado = false;
             btnAlternar.setAttribute('aria-pressed', 'false');
             vacio.hidden = true;
             fotoCaja.hidden = false;
             controles.hidden = false;
-            btnDescargar.disabled = false;
+            errorCaja.hidden = true;
             prepararRecolor();
-            segmentarFoto();
+            pintar();
+            actualizarBotonIA();
+            actualizarDescargar();
+            actualizarReserva();
+            /* En modo IA no se descarga MediaPipe; la segmentación espera
+               a que se cambie al modo gratis. */
+            if (modo === 'gratis') segmentarFoto();
+            else if (!generandoIA) ocultarEstado();
           };
           img.onerror = function () {
             URL.revokeObjectURL(url);
@@ -1791,18 +2071,13 @@
           overlay.hidden = false;
           document.body.style.overflow = 'hidden';
           btnCerrar.focus();
-          if (!segmentador) {
-            mostrarEstado('Preparando el simulador…');
-            cargarSegmentador().then(function () {
-              /* Si ya hay una foto, la detección en curso manda sobre el
-                 rótulo; si no, la precarga terminó y se oculta. */
-              if (!fotoLista) ocultarEstado();
-            }).catch(function (err) {
-              /* Antes el fallo se ocultaba en silencio y el simulador parecía
-                 funcionar sin aplicar el color: ahora siempre se avisa. Si
-                 ya hay foto, su propio flujo muestra el mismo error. */
-              if (!fotoLista) mostrarError(err);
-            });
+          sincronizarModo();
+          actualizarBotonIA();
+          /* MediaPipe solo se precarga con el modo gratis activo; en modo
+             IA no se descarga el motor. */
+          if (modo === 'gratis') {
+            if (fotoLista && mascaraFotoVersion !== fotoVersion && !segmentando) segmentarFoto();
+            else if (!fotoLista) precargarGratis();
           }
         }
         function cerrar() {
@@ -1817,6 +2092,8 @@
           if (e.key === 'Escape' && !overlay.hidden) cerrar();
         });
 
+        sincronizarModo();
+        actualizarBotonIA();
         actualizarReserva();
       })();
     </script>

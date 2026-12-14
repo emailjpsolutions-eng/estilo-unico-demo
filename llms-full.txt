@@ -17,6 +17,9 @@ Tu cabello, tus uñas y tu maquillaje, en un solo lugar. Estilo Único es un sal
 - Maquillaje: para eventos (fiesta, boda, graduación o sesión de fotos), con reserva previa.
 - Tratamientos capilares: lavado y tratamiento para cuidar el cabello entre corte y corte.
 
+## Simulador de color
+Sube tu foto, elige un tono y mira cómo te quedaría otro color, gratis en tu teléfono o con IA para un resultado más realista. En el modo gratuito todo ocurre en tu teléfono y la foto nunca se sube. En el modo IA la foto se envía a un servicio de inteligencia artificial de Google para generar el resultado y no se guarda; el resultado es una aproximación y el tono final en el salón puede variar según tu base y el proceso.
+
 ## Cómo reservar
 1. Escríbenos por WhatsApp: el mensaje ya viene escrito con el servicio que quieres.
 2. Acordamos día y hora por el mismo chat.

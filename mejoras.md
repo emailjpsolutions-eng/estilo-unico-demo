@@ -1,8 +1,49 @@
 # Mejoras futuras — Estilo Único (demo)
 
-## Simulador de color generativo (pendiente, por decidir)
+## Simulador de color generativo (implementado 2026-12-14, pendiente de activar)
 
-### Estado actual
+Julio aprobó la prueba el 2026-12-14: foto de pelo castaño oscuro a
+rubio platino con `gemini-2.5-flash-image`, resultado realista, y
+ordenó integrarlo en la demo. La cuenta de Gemini ya tiene créditos
+prepagos (~$0,039 por imagen); el 402 de diciembre quedó atrás.
+
+### Qué quedó construido
+
+- Modal con dos modos: «Con IA · más realista» (por defecto) y
+  «Gratis en tu teléfono» (el simulador MediaPipe de siempre, intacto).
+  Misma foto, misma paleta de 20 tonos, antes/después, descarga y
+  CTA de WhatsApp en ambos. En modo IA no se descarga MediaPipe.
+- Backend `api/cambio-look.js` (función serverless de Vercel): lee
+  `GEMINI_API_KEY` de las variables de entorno, lista blanca estricta
+  de tonos (sin texto libre en el prompt), validación de tipo, firma
+  y tamaño de imagen, y verificación de origen del mismo dominio.
+- Control de abuso y costo: tope global de 60 generaciones/día
+  (≈ $2,34/día máximo), límite de 3/día por IP y contador de 3/día
+  en el navegador (localStorage). Al llegar a cualquier tope, el
+  modal cae al simulador gratuito con mensaje amable.
+- Aviso de privacidad por modo y disclaimer de resultado aproximado.
+- Degradación elegante: sin clave, con el backend caído o con error
+  de Google, el modal muestra el mensaje y ofrece el modo gratis.
+
+### Límites honestos
+
+Los contadores del backend viven en memoria de la instancia
+serverless: Vercel recicla instancias y puede correr varias en
+paralelo, así que el conteo es mejor esfuerzo. El tope global es la
+protección real del costo en la práctica, no una garantía matemática.
+Si aparece abuso real de bots, la capa siguiente es Turnstile/hCaptcha
+y un contador persistente (Vercel KV / Upstash).
+
+### Pendiente para activar (Julio)
+
+1. En Vercel, proyecto de la demo → Settings → Environment Variables:
+   agregar `GEMINI_API_KEY` con la clave de la API de Gemini
+   (Production, y Preview si se quiere probar ahí).
+2. Push de este cambio: Vercel redespliega y la función queda viva.
+   Sin la variable, la demo sigue funcionando con el modo gratis y
+   el modo IA avisa que aún no está activado.
+
+### Estado anterior (diciembre de 2026)
 
 El simulador actual es gratuito y funciona 100 % en el teléfono de la
 visitante: MediaPipe segmenta el cabello en el propio dispositivo y el
@@ -48,9 +89,9 @@ platinados sobre pelo oscuro.
 - Hace falta un backend mínimo que guarde la clave y llame a la API.
 - Mantener el simulador gratuito actual como alternativa sin costo.
 
-### Decisión y prueba
+### Decisión y prueba (histórico)
 
-Pendiente de Julio. No contratar ni conectar nada sin su orden. Al
-probar: una sola foto de prueba con un tono claro (rubio o platino)
-sobre pelo oscuro, comparar el resultado con el simulador actual y
-decidir con el ojo.
+La prueba se hizo el 2026-12-14 con una foto de pelo oscuro a rubio
+platino y Julio la aprobó con el ojo; la integración quedó construida
+ese mismo día. Falta solo su paso de activación (variable de entorno
+en Vercel y push), descrito arriba.

@@ -6,8 +6,21 @@ Es una página demostrativa, no la página oficial del salón.
 ## Archivos
 
 - `index.html` — la página completa, autocontenida (estilos, guiones y fotos en línea).
+- `api/cambio-look.js` — función serverless del cambio de look con IA (Gemini).
+- `pruebas/prueba-cambio-look.js` — pruebas locales de la función, sin clave real.
 - `llms.txt` — resumen del contenido para agentes de IA.
 - `llms-full.txt` — contenido completo para agentes de IA.
+
+## Simulador de color
+
+Dos modos en el mismo modal: gratuito en el teléfono (MediaPipe, la foto
+nunca se sube) y con IA (Gemini `gemini-2.5-flash-image`, resultado más
+realista). El modo IA llama a `api/cambio-look.js`, que lee la clave de la
+variable de entorno `GEMINI_API_KEY` de Vercel: la clave nunca va en el
+código. Topes de costo: 60 generaciones/día en total y 3/día por IP y por
+navegador; al llegar a un tope, el modal ofrece el simulador gratuito.
+Sin la variable configurada, la demo funciona igual con el modo gratis.
+Detalle y límites en `mejoras.md`.
 
 ## Reseñas
 

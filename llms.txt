@@ -14,6 +14,9 @@
 - Maquillaje
 - Tratamientos capilares
 
+## Simulador de color
+Prueba cómo te quedaría otro color de cabello con tu foto: gratis en tu teléfono o con IA para un resultado más realista. En el modo IA la foto se procesa con inteligencia artificial de Google y no se guarda; el resultado es una aproximación.
+
 ## Ubicación
 - Centro Comercial Santa Fe, Av. José María Vargas, Caracas 1080, Venezuela
 
