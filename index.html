@@ -431,7 +431,7 @@
       .sim-intensidad label{display:flex;justify-content:space-between;font-weight:600;margin-bottom:4px}
       .sim-intensidad input[type="range"]{width:100%;min-height:44px;accent-color:var(--rosa-texto);cursor:pointer}
       .sim-aviso{font-size:.82rem;color:var(--tinta-2);margin:20px 0 0;line-height:1.55}
-      .sim-modos{padding:14px 20px;background:var(--tarjeta);border-bottom:1px solid var(--linea)}
+      .sim-modos{margin-top:20px}
       .sim-modos-track{display:flex;gap:4px;padding:4px;background:var(--rosa-suave);border:1px solid var(--linea);border-radius:999px}
       .sim-modo{flex:1;min-height:48px;padding:10px 8px;border:0;border-radius:999px;background:transparent;color:var(--tinta-2);font-family:var(--sans);font-size:.95rem;font-weight:600;cursor:pointer;transition:background .18s ease,color .18s ease}
       .sim-modo:hover{color:var(--rosa-texto)}
@@ -818,12 +818,6 @@
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/></svg>
           </button>
         </div>
-        <div class="sim-modos">
-          <div class="sim-modos-track" role="group" aria-label="Modo del simulador">
-            <button type="button" class="sim-modo" id="sim-modo-ia" aria-pressed="true">Con IA · más realista</button>
-            <button type="button" class="sim-modo" id="sim-modo-gratis" aria-pressed="false">Gratis en tu teléfono</button>
-          </div>
-        </div>
         <div class="sim-cuerpo">
           <div class="sim-vacio" id="sim-vacio">
             <p class="sim-vacio-tit">Tu foto, tu próximo color</p>
@@ -847,6 +841,12 @@
             </div>
             <p class="sim-tono-nombre" id="sim-tono-nombre">Elige un tono para ver cómo te queda.</p>
             <div id="sim-familias"></div>
+            <div class="sim-modos">
+              <div class="sim-modos-track" role="group" aria-label="Modo del simulador">
+                <button type="button" class="sim-modo" id="sim-modo-ia" aria-pressed="true">Con IA · más realista</button>
+                <button type="button" class="sim-modo" id="sim-modo-gratis" aria-pressed="false">Gratis en tu teléfono</button>
+              </div>
+            </div>
             <div class="sim-intensidad" id="sim-intensidad" hidden>
               <label for="sim-rango">Intensidad <span id="sim-rango-valor">85%</span></label>
               <input type="range" id="sim-rango" min="0" max="100" step="1" value="85" />
