@@ -11,6 +11,20 @@ Es una página demostrativa, no la página oficial del salón.
 - `llms.txt` — resumen del contenido para agentes de IA.
 - `llms-full.txt` — contenido completo para agentes de IA.
 
+## Video del hero
+
+El hero lleva un recorrido silencioso en bucle de 13 segundos por la
+recepción, los puestos de corte y la zona de lavado/color. Se produjo
+el 2026-12-14 con autorización explícita de Julio mediante tres clips
+de 5 segundos de Gemini Omni (`gemini-omni-1.2-flash`, 1280×720),
+montados con fundidos y un cierre enlazado con el inicio. Costo real
+según el consumo devuelto por la API: ≈ $1,07 en total. El montaje
+final pesa 1,47 MB (H.264 yuv420p, sin audio, faststart) y va
+incrustado en `index.html` como `data:video/mp4`; la foto anterior del
+hero queda como póster y respaldo si el video no carga, si el autoplay
+se bloquea o si la visitante prefiere movimiento reducido. La esquina
+inferior del hero declara «Video generado con IA».
+
 ## Simulador de color
 
 Dos modos en el mismo modal: gratuito en el teléfono (MediaPipe, la foto

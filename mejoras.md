@@ -1,5 +1,20 @@
 # Mejoras futuras — Estilo Único (demo)
 
+## Video del hero (implementado 2026-12-14)
+
+Julio autorizó explícitamente un recorrido en tres clips con Gemini
+Omni, por unos $1,04 estimados. Se generaron exactamente tres clips
+de 5 segundos a 720p y 16:9 (recepción, puestos de corte y zona de
+lavado/color), sin reintentos. El costo real calculado desde el
+consumo devuelto por la API fue ≈ $1,07. El montaje final dura
+13 segundos, pesa 1,47 MB, no lleva audio y enlaza el final con el
+inicio para repetir sin salto visible. Va incrustado en `index.html`
+como `data:video/mp4` (el export del artifact lo etiquetaba como
+`application/octet-stream`; se corrigió el MIME antes de copiarlo al
+repo, lección de la demo de la barbería). La foto anterior del hero
+queda como póster/respaldo y la esquina inferior declara «Video
+generado con IA».
+
 ## Simulador de color generativo (implementado 2026-12-14, pendiente de activar)
 
 Julio aprobó la prueba el 2026-12-14: foto de pelo castaño oscuro a
