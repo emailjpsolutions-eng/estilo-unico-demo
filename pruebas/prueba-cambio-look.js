@@ -315,6 +315,188 @@ async function correr(handler, req) {
   r = await correr(h, peticion({ ip: '198.51.100.63' }));
   comprobar('el contador admin no afecta al público', r.statusCode === 200);
 
+  /* ---------- Pestaña Corte (tipo "corte") ---------- */
+  function cuerpoCorte(corte, extra) {
+    return Object.assign(
+      { tipo: 'corte', corte: corte, imagen: FOTO, mime: 'image/jpeg' }, extra || {});
+  }
+  function promptUltimaLlamada() {
+    var enviado = JSON.parse(llamadas[llamadas.length - 1].opciones.body);
+    return enviado.contents[0].parts[0].text;
+  }
+
+  console.log('Corte válido de la lista blanca');
+  h = cargarHandler({ GEMINI_API_KEY: 'clave-de-prueba' });
+  guionGemini = geminiOk;
+  r = await correr(h, peticion({ body: cuerpoCorte('Bob') }));
+  comprobar('corte Bob genera 200 ok', r.statusCode === 200 && r.cuerpo.ok === true);
+  comprobar('el prompt trae la descripción del corte',
+    promptUltimaLlamada().indexOf('chin-length bob') !== -1 &&
+    promptUltimaLlamada().indexOf('jawline') !== -1);
+  comprobar('el prompt conserva cara, identidad y color de pelo',
+    promptUltimaLlamada().indexOf('Keep the same face, identity, hair color') !== -1);
+
+  console.log('Las 24 opciones de la lista blanca generan (con clave admin, sin agotar cupo público)');
+  var CATALOGO_CORTES = [
+    ['Bob', 'chin-length bob'], ['Lob', 'long bob (lob)'],
+    ['Pixie', 'short pixie'], ['Capas', 'long layered hair'],
+    ['Shag', 'modern shag'], ['Wolf cut', 'wolf cut'],
+    ['Butterfly', 'butterfly haircut'], ['Media melena', 'medium-length hairstyle'],
+    ['Melena larga', 'reaching the chest'],
+    ['Flequillo recto', 'straight full bangs'],
+    ['Flequillo cortina', 'curtain bangs'],
+    ['Recogido', 'elegant updo'], ['Moño alto', 'high bun'],
+    ['Moño bajo', 'low bun'], ['Trenza', 'single braid'],
+    ['Coleta alta', 'high ponytail'],
+    ['Ondas suaves', 'soft wide polished salon waves'],
+    ['Ondas de playa', 'beach waves'],
+    ['Rizado definido', 'well-defined hydrated natural curls'],
+    ['Permanente rizada', 'small uniform perm curls from the roots'],
+    ['Ondulado permanente', 'uniform marked soft-perm waves'],
+    ['Liso tabla', 'pin-straight flat-ironed'],
+    ['Alisado japonés', 'mirror-sleek Japanese straightening'],
+    ['Alisado con keratina', 'keratin-treated straight hair']
+  ];
+  comprobar('el catálogo de la prueba tiene 24 opciones', CATALOGO_CORTES.length === 24);
+  h = cargarHandler({
+    GEMINI_API_KEY: 'clave-de-prueba',
+    CAMBIO_LOOK_CLAVE_ADMIN: CLAVE_ADMIN_PRUEBA
+  });
+  guionGemini = geminiOk;
+  for (i = 0; i < CATALOGO_CORTES.length; i++) {
+    r = await correr(h, peticion({
+      body: cuerpoCorte(CATALOGO_CORTES[i][0], { claveAdmin: CLAVE_ADMIN_PRUEBA })
+    }));
+    comprobar('genera «' + CATALOGO_CORTES[i][0] + '» con su descripción en el prompt',
+      r.statusCode === 200 && promptUltimaLlamada().indexOf(CATALOGO_CORTES[i][1]) !== -1 &&
+      promptUltimaLlamada().indexOf('hair color') !== -1);
+  }
+  comprobar('las 24 llamaron a Gemini una vez cada una', llamadas.length === 24);
+
+  console.log('Corte fuera de lista y tipo inválido (sin llamar a Google)');
+  h = cargarHandler({ GEMINI_API_KEY: 'clave-de-prueba' });
+  guionGemini = geminiOk;
+  var fueraDeLista = ['Bob largo', 'Alisado', 'Flequillo', 'bob', 'ponme un sombrero de pirata'];
+  for (i = 0; i < fueraDeLista.length; i++) {
+    r = await correr(h, peticion({ body: cuerpoCorte(fueraDeLista[i]) }));
+    comprobar('«' + fueraDeLista[i] + '» rechazado 400 corte_invalido',
+      r.statusCode === 400 && r.cuerpo.codigo === 'corte_invalido');
+  }
+  r = await correr(h, peticion({ body: { tipo: 'corte', imagen: FOTO, mime: 'image/jpeg' } }));
+  comprobar('corte ausente rechazado 400 corte_invalido',
+    r.statusCode === 400 && r.cuerpo.codigo === 'corte_invalido');
+  r = await correr(h, peticion({
+    body: { tipo: 'sombrero', tono: 'Platino', imagen: FOTO, mime: 'image/jpeg' }
+  }));
+  comprobar('tipo desconocido rechazado 400 tipo_invalido',
+    r.statusCode === 400 && r.cuerpo.codigo === 'tipo_invalido');
+  r = await correr(h, peticion({
+    body: { tipo: null, tono: 'Platino', imagen: FOTO, mime: 'image/jpeg' }
+  }));
+  comprobar('tipo nulo rechazado 400 tipo_invalido',
+    r.statusCode === 400 && r.cuerpo.codigo === 'tipo_invalido');
+  comprobar('ningún rechazo de corte/tipo llamó a Gemini', llamadas.length === 0);
+
+  console.log('Compatibilidad: sin tipo = color; tipo color explícito');
+  h = cargarHandler({ GEMINI_API_KEY: 'clave-de-prueba' });
+  guionGemini = geminiOk;
+  r = await correr(h, peticion({ body: { tono: 'Platino', imagen: FOTO, mime: 'image/jpeg' } }));
+  comprobar('sin campo tipo sigue funcionando como color',
+    r.statusCode === 200 && promptUltimaLlamada().indexOf('platinum blonde') !== -1);
+  r = await correr(h, peticion({
+    body: { tipo: 'color', tono: 'Cobrizo', imagen: FOTO, mime: 'image/jpeg' },
+    ip: '203.0.113.20'
+  }));
+  comprobar('tipo color explícito genera con el tono',
+    r.statusCode === 200 && promptUltimaLlamada().indexOf('copper') !== -1);
+  r = await correr(h, peticion({
+    body: { tipo: 'color', tono: 'Inventado', imagen: FOTO, mime: 'image/jpeg' },
+    ip: '203.0.113.21'
+  }));
+  comprobar('tipo color con tono fuera de lista da tono_invalido',
+    r.statusCode === 400 && r.cuerpo.codigo === 'tono_invalido');
+
+  console.log('Contadores compartidos entre color y corte (2/día por IP)');
+  h = cargarHandler({ GEMINI_API_KEY: 'clave-de-prueba' });
+  guionGemini = geminiOk;
+  r = await correr(h, peticion());
+  comprobar('1 color pasa', r.statusCode === 200);
+  r = await correr(h, peticion({ body: cuerpoCorte('Pixie') }));
+  comprobar('1 corte pasa (segundo look del día)', r.statusCode === 200);
+  r = await correr(h, peticion({ body: cuerpoCorte('Bob') }));
+  comprobar('el tercer intento (corte) da limite_ip',
+    r.statusCode === 429 && r.cuerpo.codigo === 'limite_ip');
+  r = await correr(h, peticion());
+  comprobar('el tercer intento (color) también da limite_ip',
+    r.statusCode === 429 && r.cuerpo.codigo === 'limite_ip');
+  comprobar('solo hubo 2 llamadas a Gemini', llamadas.length === 2);
+
+  console.log('Tope global compartido entre color y corte');
+  h = cargarHandler({
+    GEMINI_API_KEY: 'clave-de-prueba',
+    CAMBIO_LOOK_TOPE_DIARIO: '2'
+  });
+  guionGemini = geminiOk;
+  r = await correr(h, peticion({ ip: '198.51.100.71' }));
+  comprobar('color público 1/2 pasa', r.statusCode === 200);
+  r = await correr(h, peticion({ ip: '198.51.100.72', body: cuerpoCorte('Capas') }));
+  comprobar('corte público 2/2 pasa', r.statusCode === 200);
+  r = await correr(h, peticion({ ip: '198.51.100.73', body: cuerpoCorte('Bob') }));
+  comprobar('corte extra choca con el tope global compartido',
+    r.statusCode === 429 && r.cuerpo.codigo === 'limite_global');
+  r = await correr(h, peticion({ ip: '198.51.100.74' }));
+  comprobar('color extra también choca con el tope global compartido',
+    r.statusCode === 429 && r.cuerpo.codigo === 'limite_global');
+
+  console.log('Bypass admin en corte sin consumir cupo público');
+  h = cargarHandler({
+    GEMINI_API_KEY: 'clave-de-prueba',
+    CAMBIO_LOOK_CLAVE_ADMIN: CLAVE_ADMIN_PRUEBA,
+    CAMBIO_LOOK_TOPE_DIARIO: '3'
+  });
+  guionGemini = geminiOk;
+  await correr(h, peticion());
+  await correr(h, peticion({ body: cuerpoCorte('Bob') }));
+  r = await correr(h, peticion({ body: cuerpoCorte('Pixie') }));
+  comprobar('cupo personal agotado (color + corte) bloquea el corte público',
+    r.statusCode === 429 && r.cuerpo.codigo === 'limite_ip');
+  r = await correr(h, peticion({
+    body: cuerpoCorte('Pixie', { claveAdmin: CLAVE_ADMIN_PRUEBA })
+  }));
+  comprobar('con clave admin el corte genera pese al cupo personal agotado',
+    r.statusCode === 200);
+  r = await correr(h, peticion({ ip: '198.51.100.81', body: cuerpoCorte('Lob') }));
+  comprobar('queda el tercer cupo público: el corte admin no lo consumió',
+    r.statusCode === 200);
+  r = await correr(h, peticion({ ip: '198.51.100.82' }));
+  comprobar('agotado el tope global compartido, el público choca',
+    r.statusCode === 429 && r.cuerpo.codigo === 'limite_global');
+
+  console.log('Tope admin global también cuenta cortes');
+  h = cargarHandler({
+    GEMINI_API_KEY: 'clave-de-prueba',
+    CAMBIO_LOOK_CLAVE_ADMIN: CLAVE_ADMIN_PRUEBA,
+    CAMBIO_LOOK_TOPE_ADMIN_DIARIO: '2'
+  });
+  guionGemini = geminiOk;
+  r = await correr(h, peticion({ ip: '198.51.100.91', claveAdmin: CLAVE_ADMIN_PRUEBA }));
+  comprobar('color admin 1/2 pasa', r.statusCode === 200);
+  r = await correr(h, peticion({
+    ip: '198.51.100.92',
+    body: cuerpoCorte('Alisado japonés', { claveAdmin: CLAVE_ADMIN_PRUEBA })
+  }));
+  comprobar('corte admin 2/2 pasa', r.statusCode === 200);
+  var llamadasAdminAntes = llamadas.length;
+  r = await correr(h, peticion({
+    ip: '198.51.100.93',
+    body: cuerpoCorte('Bob', { claveAdmin: CLAVE_ADMIN_PRUEBA })
+  }));
+  comprobar('el corte admin extra da limite_admin_global',
+    r.statusCode === 429 && r.cuerpo.codigo === 'limite_admin_global');
+  comprobar('el rechazo admin no llamó a Gemini', llamadas.length === llamadasAdminAntes);
+  r = await correr(h, peticion({ ip: '198.51.100.94', body: cuerpoCorte('Bob') }));
+  comprobar('el contador admin no afecta al corte público', r.statusCode === 200);
+
   console.log('\n' + pasadas + ' pasadas, ' + falladas + ' falladas');
   process.exit(falladas ? 1 : 0);
 })().catch(function (e) {

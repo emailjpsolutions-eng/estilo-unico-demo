@@ -437,6 +437,18 @@
       .sim-modo:hover{color:var(--rosa-texto)}
       .sim-modo[aria-pressed="true"]{background:var(--rosa-texto);color:#fff}
       @media (max-width:420px){ .sim-modo{font-size:.86rem;padding-left:4px;padding-right:4px} }
+      .sim-pestanas{margin-bottom:18px}
+      .sim-panel[hidden],.sim-modos[hidden],.sim-ir-color[hidden]{display:none}
+      .sim-grupo{margin-top:16px}
+      .sim-grupo>p{font-weight:600;margin:0 0 8px}
+      .sim-cortes{display:grid;grid-template-columns:repeat(auto-fill,minmax(148px,1fr));gap:8px}
+      @media (max-width:420px){ .sim-cortes{grid-template-columns:repeat(2,1fr)} }
+      .sim-corte{display:flex;align-items:center;gap:9px;min-height:52px;padding:9px 12px;border:1px solid var(--linea);border-radius:12px;background:var(--tarjeta);color:var(--tinta);font-family:var(--sans);font-size:.92rem;font-weight:500;line-height:1.25;text-align:left;cursor:pointer;transition:background .18s ease,color .18s ease,border-color .18s ease}
+      .sim-corte:hover{border-color:var(--rosa-texto);color:var(--rosa-texto)}
+      .sim-corte[aria-pressed="true"]{background:var(--rosa-texto);border-color:var(--rosa-texto);color:#fff}
+      .sim-corte-ico{flex:none;display:inline-flex}
+      .sim-corte-ico svg{width:22px;height:22px}
+      .sim-ir-color{display:block;margin:2px auto 0}
       .sim-ia{margin-top:20px}
       .sim-ia[hidden],.sim-intensidad[hidden],.btn[hidden]{display:none}
       .btn-sim-ia{width:100%;background:var(--rosa);color:#fff}
@@ -614,15 +626,15 @@
         </div>
       </section>
 
-      <!-- 3b · Simulador de color -->
-      <section style="padding-top:0" aria-label="Simulador de color de cabello">
+      <!-- 3b · Simulador de cambio de look -->
+      <section style="padding-top:0" aria-label="Simulador de cambio de look">
         <div class="wrap">
           <div class="sim-banner reveal">
             <div class="sim-banner-txt">
-              <h2>¿Cómo te quedaría otro color?</h2>
-              <p>Sube tu foto, elige un tono y mira cómo te queda: gratis en tu teléfono o con IA para un resultado más realista.</p>
+              <h2>¿Cómo te quedaría otro look?</h2>
+              <p>Sube tu foto y prueba un color o un corte: el color gratis en tu teléfono, o con IA para un resultado más realista.</p>
             </div>
-            <button type="button" class="btn btn-sim" id="btn-abrir-sim">Prueba tu color</button>
+            <button type="button" class="btn btn-sim" id="btn-abrir-sim">Prueba tu look</button>
           </div>
         </div>
       </section>
@@ -821,19 +833,25 @@
       </div>
     </footer>
 
-    <!-- Simulador de color de cabello (modal) -->
+    <!-- Simulador de cambio de look: color y corte (modal) -->
     <div class="sim-overlay" id="sim-modal" hidden>
       <div class="sim-dialog" role="dialog" aria-modal="true" aria-labelledby="sim-titulo">
         <div class="sim-cab">
-          <h2 id="sim-titulo">Prueba tu color</h2>
+          <h2 id="sim-titulo">Prueba tu look</h2>
           <button type="button" class="sim-cerrar" id="sim-cerrar" aria-label="Cerrar el simulador">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/></svg>
           </button>
         </div>
         <div class="sim-cuerpo">
+          <div class="sim-pestanas">
+            <div class="sim-modos-track" role="tablist" aria-label="Qué quieres probar">
+              <button type="button" class="sim-modo sim-pestana" id="sim-pestana-color" role="tab" aria-selected="true">Color</button>
+              <button type="button" class="sim-modo sim-pestana" id="sim-pestana-corte" role="tab" aria-selected="false">Corte</button>
+            </div>
+          </div>
           <div class="sim-vacio" id="sim-vacio">
-            <p class="sim-vacio-tit">Tu foto, tu próximo color</p>
-            <p>Sube una foto de frente, con buena luz y el cabello visible. El color se aplica solo sobre tu cabello; tu corte queda igual.</p>
+            <p class="sim-vacio-tit">Tu foto, tu próximo look</p>
+            <p>Sube una foto de frente, con buena luz y el cabello visible. Elige un color o un corte y mira cómo te queda.</p>
             <button type="button" class="btn btn-sim-rosa" id="sim-subir">Subir tu foto</button>
           </div>
           <p class="sim-estado" id="sim-estado" role="status" hidden></p>
@@ -843,7 +861,7 @@
             <button type="button" class="btn sim-btn-borde" id="sim-usar-gratis" hidden>Usar el simulador gratis</button>
           </div>
           <figure class="sim-foto" id="sim-foto" hidden>
-            <canvas id="sim-canvas" aria-label="Tu foto con el color de cabello simulado"></canvas>
+            <canvas id="sim-canvas" aria-label="Tu foto con el look simulado"></canvas>
           </figure>
           <div class="sim-controles" id="sim-controles" hidden>
             <div class="sim-acciones-foto">
@@ -851,17 +869,23 @@
               <button type="button" class="btn sim-btn-borde" id="sim-ver-original">Mantener: ver original</button>
               <button type="button" class="btn sim-btn-borde" id="sim-alternar" aria-pressed="false">Alternar original</button>
             </div>
-            <p class="sim-tono-nombre" id="sim-tono-nombre">Elige un tono para ver cómo te queda.</p>
-            <div id="sim-familias"></div>
-            <div class="sim-modos">
+            <div class="sim-panel" id="sim-panel-color">
+              <p class="sim-tono-nombre" id="sim-tono-nombre">Elige un tono para ver cómo te queda.</p>
+              <div id="sim-familias"></div>
+              <div class="sim-modos" id="sim-modos">
               <div class="sim-modos-track" role="group" aria-label="Modo del simulador">
                 <button type="button" class="sim-modo" id="sim-modo-ia" aria-pressed="true">Con IA · más realista</button>
                 <button type="button" class="sim-modo" id="sim-modo-gratis" aria-pressed="false">Gratis en tu teléfono</button>
               </div>
             </div>
-            <div class="sim-intensidad" id="sim-intensidad" hidden>
-              <label for="sim-rango">Intensidad <span id="sim-rango-valor">85%</span></label>
-              <input type="range" id="sim-rango" min="0" max="100" step="1" value="85" />
+              <div class="sim-intensidad" id="sim-intensidad" hidden>
+                <label for="sim-rango">Intensidad <span id="sim-rango-valor">85%</span></label>
+                <input type="range" id="sim-rango" min="0" max="100" step="1" value="85" />
+              </div>
+            </div>
+            <div class="sim-panel" id="sim-panel-corte" hidden>
+              <p class="sim-tono-nombre" id="sim-corte-nombre">Elige un corte, peinado o tratamiento.</p>
+              <div id="sim-grupos-corte"></div>
             </div>
             <div class="sim-ia" id="sim-ia">
               <button type="button" class="btn btn-sim-ia" id="sim-generar-ia" disabled>Generar mi look</button>
@@ -878,6 +902,7 @@
                   <button type="button" class="sim-admin-salir" id="sim-admin-salir">Salir</button>
                 </p>
               </div>
+              <button type="button" class="sim-admin-enlace sim-ir-color" id="sim-ir-color-gratis" hidden>Probar el simulador de color gratis</button>
             </div>
           </div>
           <p class="sim-aviso" id="sim-aviso">En el modo IA tu foto se envía a un servicio de inteligencia artificial de Google para generar el resultado y no se guarda. El resultado es una aproximación: el tono final en el salón puede variar según tu base y el proceso.</p>
@@ -1187,12 +1212,16 @@
     </script>
 
     <script>
-      /* ============ Simulador de color de cabello ============
-         Dos modos comparten foto, paleta, antes/después, descarga y
-         reserva: «Con IA» pide el resultado a POST /api/cambio-look (la
-         clave vive en el servidor, nunca en esta página) y «Gratis»
-         tiñe en el dispositivo con MediaPipe Tasks Vision (Apache 2.0),
-         que solo se descarga cuando el modo gratis está activo. */
+      /* ============ Simulador de cambio de look: color y corte ============
+         Dos pestañas comparten foto, resultado, antes/después, descarga,
+         contador diario, clave de administrador y reserva. En Color hay
+         dos modos: «Con IA» pide el resultado a POST /api/cambio-look (la
+         clave vive en el servidor, nunca en esta página) y «Gratis» tiñe
+         en el dispositivo con MediaPipe Tasks Vision (Apache 2.0), que
+         solo se descarga cuando el modo gratis está activo. En Corte solo
+         hay IA (el simulador gratuito tiñe color, no corta pelo), con un
+         catálogo cerrado de cortes, peinados y alisados, sin texto libre.
+         Los 2 looks IA al día son entre color y corte sumados. */
       (function () {
         var FAMILIAS = [
           { nombre: 'Rubios', tonos: [['Platino', '#E8E6DF'], ['Rubio ceniza', '#C9B99A'], ['Rubio dorado', '#D9B36A'], ['Rubio miel', '#C08A3E'], ['Rubio fresa', '#D08A5E']] },
@@ -1201,6 +1230,21 @@
           { nombre: 'Rojos y cobres', tonos: [['Cobrizo', '#B45A2A'], ['Caoba', '#7A2E22'], ['Borgoña', '#5E1F2E'], ['Rojo cereza', '#8E1F2F']] },
           { nombre: 'Fantasía', tonos: [['Oro rosado', '#D9A08C'], ['Lavanda', '#A08CC0'], ['Rosa pastel', '#E3B7C7'], ['Plateado', '#C8C8CC'], ['Verde azulado', '#2E7F7A']] }
         ];
+        var GRUPOS_CORTE = [
+          { nombre: 'Cortes', opciones: ['Bob', 'Lob', 'Pixie', 'Capas', 'Shag', 'Wolf cut', 'Butterfly', 'Media melena', 'Melena larga'] },
+          { nombre: 'Flequillo', opciones: ['Flequillo recto', 'Flequillo cortina'] },
+          { nombre: 'Peinados', opciones: ['Recogido', 'Moño alto', 'Moño bajo', 'Trenza', 'Coleta alta'] },
+          { nombre: 'Ondas y rizos', opciones: ['Ondas suaves', 'Ondas de playa', 'Rizado definido', 'Permanente rizada', 'Ondulado permanente'] },
+          { nombre: 'Alisados', opciones: ['Liso tabla', 'Alisado japonés', 'Alisado con keratina'] }
+        ];
+        /* Un icono lineal por grupo, en SVG inline (sin imágenes ni emojis). */
+        var ICONOS_CORTE = {
+          'Cortes': '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="6" r="2.6"/><circle cx="6" cy="18" r="2.6"/><path d="M8.12 7.88 20 19M8.12 16.12 20 5"/></svg>',
+          'Flequillo': '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 15c0-6 3.5-10 8-10s8 4 8 10"/><path d="M4 15h16M8 15v4M12 15v4M16 15v4"/></svg>',
+          'Peinados': '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="5.5" r="3"/><path d="M5 21c0-5 3-8 7-8s7 3 7 8"/></svg>',
+          'Ondas y rizos': '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6c2.7-2.2 5.3 2.2 8 0s5.3-2.2 8 0"/><path d="M4 12c2.7-2.2 5.3 2.2 8 0s5.3-2.2 8 0"/><path d="M4 18c2.7-2.2 5.3 2.2 8 0s5.3-2.2 8 0"/></svg>',
+          'Alisados': '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 8a7 7 0 0 1 14 0"/><path d="M7 8v12M12 8v12M17 8v12"/></svg>'
+        };
         var MP_JS = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.21/vision_bundle.mjs';
         var MP_WASM = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.21/wasm';
         /* OJO: la variante float16 de este modelo ya no existe en el servidor
@@ -1232,6 +1276,14 @@
         var rangoValor = document.getElementById('sim-rango-valor');
         var btnDescargar = document.getElementById('sim-descargar');
         var btnReservar = document.getElementById('sim-reservar');
+        var btnPestanaColor = document.getElementById('sim-pestana-color');
+        var btnPestanaCorte = document.getElementById('sim-pestana-corte');
+        var panelColor = document.getElementById('sim-panel-color');
+        var panelCorte = document.getElementById('sim-panel-corte');
+        var corteNombre = document.getElementById('sim-corte-nombre');
+        var gruposCorteCaja = document.getElementById('sim-grupos-corte');
+        var modosCaja = document.getElementById('sim-modos');
+        var btnIrColorGratis = document.getElementById('sim-ir-color-gratis');
         var btnModoIA = document.getElementById('sim-modo-ia');
         var btnModoGratis = document.getElementById('sim-modo-gratis');
         var btnUsarGratis = document.getElementById('sim-usar-gratis');
@@ -1297,8 +1349,10 @@
         var viendoOriginal = false;
         var originalFijado = false;
         var pinturaPendiente = false;
-        var modo = 'ia';            /* 'ia' (por defecto) o 'gratis' */
-        var resultadoIA = null;     /* { img, tono } del último look generado */
+        var pestana = 'color';      /* 'color' (por defecto) o 'corte' */
+        var modo = 'ia';            /* en Color: 'ia' (por defecto) o 'gratis' */
+        var corteActual = null;     /* { nombre, grupo } del catálogo de Corte */
+        var resultadoIA = null;     /* { img, tipo, nombre, grupo } del último look generado */
         var generandoIA = false;
         var fotoVersion = 0;        /* sube con cada foto nueva */
         var mascaraFotoVersion = -1;/* foto para la que ya se segmentó */
@@ -1346,10 +1400,76 @@
           actualizarBotonIA();
         }
 
+        /* ---------- Catálogo de cortes, peinados y alisados ---------- */
+        var botonesCorte = [];
+        GRUPOS_CORTE.forEach(function (grupo) {
+          var bloque = document.createElement('div');
+          bloque.className = 'sim-grupo';
+          var titulo = document.createElement('p');
+          titulo.textContent = grupo.nombre;
+          bloque.appendChild(titulo);
+          var rejilla = document.createElement('div');
+          rejilla.className = 'sim-cortes';
+          rejilla.setAttribute('role', 'group');
+          rejilla.setAttribute('aria-label', grupo.nombre);
+          grupo.opciones.forEach(function (nombre) {
+            var b = document.createElement('button');
+            b.type = 'button';
+            b.className = 'sim-corte';
+            b.setAttribute('aria-pressed', 'false');
+            var ico = document.createElement('span');
+            ico.className = 'sim-corte-ico';
+            ico.innerHTML = ICONOS_CORTE[grupo.nombre] || '';
+            var txt = document.createElement('span');
+            txt.textContent = nombre;
+            b.appendChild(ico);
+            b.appendChild(txt);
+            b.addEventListener('click', function () { elegirCorte(nombre, grupo.nombre, b); });
+            rejilla.appendChild(b);
+            botonesCorte.push(b);
+          });
+          bloque.appendChild(rejilla);
+          gruposCorteCaja.appendChild(bloque);
+        });
+
+        var ROTULO_GRUPO = {
+          'Cortes': 'Corte',
+          'Flequillo': 'Flequillo',
+          'Peinados': 'Peinado',
+          'Ondas y rizos': 'Look',
+          'Alisados': 'Tratamiento'
+        };
+        function elegirCorte(nombre, grupo, boton) {
+          corteActual = { nombre: nombre, grupo: grupo };
+          botonesCorte.forEach(function (b) { b.setAttribute('aria-pressed', b === boton ? 'true' : 'false'); });
+          corteNombre.textContent = (ROTULO_GRUPO[grupo] || 'Look') + ': ' + nombre;
+          /* Elegir corte no genera nada (cada generación cuesta): solo
+             habilita el botón. El resultado IA anterior se conserva
+             hasta generar de nuevo. */
+          actualizarReserva();
+          actualizarBotonIA();
+        }
+
+        function fraseCorte(nombre, grupo) {
+          var que = grupo === 'Alisados' ? 'este tratamiento'
+            : grupo === 'Peinados' ? 'este peinado'
+            : grupo === 'Flequillo' ? 'este flequillo'
+            : grupo === 'Ondas y rizos' ? 'este look'
+            : 'este corte';
+          return 'quiero ' + que + ': ' + nombre;
+        }
+
         function actualizarReserva() {
           var msg;
-          if (modo === 'ia' && resultadoIA) {
-            msg = 'Hola, quiero reservar una cita en Estilo Único. Me probé el tono ' + resultadoIA.tono + ' con IA en el simulador y me encantó.';
+          if (pestana === 'corte') {
+            var elegido = (resultadoIA && resultadoIA.tipo === 'corte')
+              ? resultadoIA
+              : corteActual;
+            msg = elegido
+              ? 'Hola, quiero reservar una cita en Estilo Único. Me probé un look en el simulador y ' + fraseCorte(elegido.nombre, elegido.grupo) + '.'
+              : 'Hola, quiero reservar una cita en Estilo Único.';
+          } else if (modo === 'ia' && resultadoIA && resultadoIA.tipo === 'color') {
+            msg = 'Hola, quiero reservar una cita en Estilo Único. Me probé el tono ' + resultadoIA.nombre + ' con IA en el simulador y me encantó.';
           } else if (tonoActual) {
             msg = 'Hola, quiero reservar una cita en Estilo Único. Me probé el tono ' + tonoActual.nombre + ' en el simulador y me encantó.';
           } else {
@@ -1358,32 +1478,55 @@
           btnReservar.href = 'https://wa.me/jpsolutions?text=' + encodeURIComponent(msg);
         }
 
-        /* ---------- Modos: IA y gratis ---------- */
+        /* ---------- Pestañas Color/Corte y modos IA/gratis ----------
+           Corte es solo con IA: en esa pestaña no se ofrece el selector
+           de modo ni «Gratis en tu teléfono». El modo elegido en Color se
+           conserva al ir y volver entre pestañas. */
         var AVISO_IA = 'En el modo IA tu foto se envía a un servicio de inteligencia artificial de Google para generar el resultado y no se guarda. El resultado es una aproximación: el tono final en el salón puede variar según tu base y el proceso.';
         var AVISO_GRATIS = 'Tu foto nunca se sube a ningún servidor ni se guarda: todo el procesamiento ocurre en tu teléfono. Esto es una simulación y el resultado real puede variar; no predice cómo aclara el decolorante en cabello oscuro.';
+        var AVISO_CORTE = 'Tu foto se envía a un servicio de inteligencia artificial de Google para generar el resultado y no se guarda. Es una vista previa aproximada del corte, peinado o tratamiento: el resultado final en el salón puede variar según tu cabello y el proceso, y no es una promesa del resultado final.';
+
+        function esIA() { return pestana === 'corte' || modo === 'ia'; }
+        function esGratis() { return pestana === 'color' && modo === 'gratis'; }
 
         function sincronizarModo() {
+          btnPestanaColor.setAttribute('aria-selected', pestana === 'color' ? 'true' : 'false');
+          btnPestanaCorte.setAttribute('aria-selected', pestana === 'corte' ? 'true' : 'false');
+          btnPestanaColor.setAttribute('aria-pressed', pestana === 'color' ? 'true' : 'false');
+          btnPestanaCorte.setAttribute('aria-pressed', pestana === 'corte' ? 'true' : 'false');
+          panelColor.hidden = pestana !== 'color';
+          panelCorte.hidden = pestana !== 'corte';
+          modosCaja.hidden = pestana === 'corte';
           btnModoIA.setAttribute('aria-pressed', modo === 'ia' ? 'true' : 'false');
           btnModoGratis.setAttribute('aria-pressed', modo === 'gratis' ? 'true' : 'false');
-          intensidadCaja.hidden = modo === 'ia';
-          panelIA.hidden = modo !== 'ia';
-          aviso.textContent = modo === 'ia' ? AVISO_IA : AVISO_GRATIS;
+          intensidadCaja.hidden = !esGratis();
+          panelIA.hidden = !esIA();
+          aviso.textContent = pestana === 'corte' ? AVISO_CORTE : (modo === 'ia' ? AVISO_IA : AVISO_GRATIS);
         }
 
         function actualizarDescargar() {
-          /* En modo IA se descarga el resultado generado; antes de
-             generarlo no hay nada que descargar. */
-          btnDescargar.disabled = !fotoLista || (modo === 'ia' && !resultadoIA);
+          /* Con IA (Color en modo IA y toda la pestaña Corte) se descarga
+             el resultado generado; antes de generarlo no hay nada que
+             descargar. */
+          btnDescargar.disabled = !fotoLista || (esIA() && !resultadoIA);
         }
 
         function precargarGratis() {
           if (segmentador || cargando) return;
           mostrarEstado('Preparando el simulador…');
           cargarSegmentador().then(function () {
-            if (!fotoLista && modo === 'gratis') ocultarEstado();
+            if (!fotoLista && esGratis()) ocultarEstado();
           }).catch(function (err) {
-            if (!fotoLista && modo === 'gratis') mostrarError(err);
+            if (!fotoLista && esGratis()) mostrarError(err);
           });
+        }
+
+        function activarGratisSiToca() {
+          if (!esGratis()) return;
+          /* MediaPipe solo se descarga con el modo gratis activo; si ya
+             hay foto sin segmentar, se segmenta en este momento. */
+          if (fotoLista && mascaraFotoVersion !== fotoVersion && !segmentando) segmentarFoto();
+          else if (!fotoLista) precargarGratis();
         }
 
         function cambiarModo(nuevo) {
@@ -1392,19 +1535,39 @@
           errorCaja.hidden = true;
           if (!generandoIA) ocultarEstado();
           if (fotoLista) pintar();
-          if (modo === 'gratis') {
-            /* MediaPipe solo se descarga con el modo gratis activo; si ya
-               hay foto sin segmentar, se segmenta en este momento. */
-            if (fotoLista && mascaraFotoVersion !== fotoVersion && !segmentando) segmentarFoto();
-            else if (!fotoLista) precargarGratis();
-          }
+          activarGratisSiToca();
+          actualizarBotonIA();
+          actualizarDescargar();
+          actualizarReserva();
+        }
+
+        /* La foto, el resultado, el contador y la clave de administrador
+           se comparten entre pestañas: cambiar de pestaña no pierde nada.
+           Con activarGratis se entra directo al simulador de color
+           gratuito (la sugerencia al agotarse el cupo en Corte). */
+        function cambiarPestana(nueva, activarGratis) {
+          pestana = nueva;
+          if (activarGratis) modo = 'gratis';
+          sincronizarModo();
+          errorCaja.hidden = true;
+          if (!generandoIA) ocultarEstado();
+          if (fotoLista) pintar();
+          activarGratisSiToca();
           actualizarBotonIA();
           actualizarDescargar();
           actualizarReserva();
         }
         btnModoIA.addEventListener('click', function () { cambiarModo('ia'); });
         btnModoGratis.addEventListener('click', function () { cambiarModo('gratis'); });
-        btnUsarGratis.addEventListener('click', function () { cambiarModo('gratis'); });
+        btnPestanaColor.addEventListener('click', function () { cambiarPestana('color'); });
+        btnPestanaCorte.addEventListener('click', function () { cambiarPestana('corte'); });
+        /* En Corte este botón lleva a la pestaña Color en modo gratis;
+           en Color, como siempre, activa el simulador gratuito. */
+        btnUsarGratis.addEventListener('click', function () {
+          if (pestana === 'corte') cambiarPestana('color', true);
+          else cambiarModo('gratis');
+        });
+        btnIrColorGratis.addEventListener('click', function () { cambiarPestana('color', true); });
 
         /* ---------- Modo IA: contador diario en el navegador ---------- */
         var IA_MAX_DIA = 2;
@@ -1513,20 +1676,31 @@
           });
         }
         function actualizarBotonIA() {
+          /* Contador compartido: los looks IA de color y de corte suman
+             en el mismo contador diario. */
           var quedan = IA_MAX_DIA - usadosIAHoy();
           var admin = !!claveAdminGuardada();
+          var sinCupo = quedan <= 0 || !!limiteServidorIA;
           if (admin) {
             restantesIA.textContent = '';
           } else if (limiteServidorIA === 'global') {
-            restantesIA.textContent = 'Hoy ya se alcanzó el cupo de looks con IA del salón. Vuelve mañana, o prueba el simulador gratis en tu teléfono, sin límite.';
+            restantesIA.textContent = pestana === 'corte'
+              ? 'Hoy ya se alcanzó el cupo de looks con IA del salón. Vuelve mañana, o prueba el simulador de color gratis, sin límite.'
+              : 'Hoy ya se alcanzó el cupo de looks con IA del salón. Vuelve mañana, o prueba el simulador gratis en tu teléfono, sin límite.';
           } else if (quedan <= 0 || limiteServidorIA === 'ip') {
-            restantesIA.textContent = 'Ya usaste tus ' + IA_MAX_DIA + ' looks con IA de hoy. Vuelve mañana, o prueba el simulador gratis en tu teléfono, sin límite.';
+            restantesIA.textContent = pestana === 'corte'
+              ? 'Ya usaste tus ' + IA_MAX_DIA + ' looks con IA de hoy. Vuelve mañana, o prueba el simulador de color gratis, sin límite.'
+              : 'Ya usaste tus ' + IA_MAX_DIA + ' looks con IA de hoy. Vuelve mañana, o prueba el simulador gratis en tu teléfono, sin límite.';
           } else if (quedan === 1) {
             restantesIA.textContent = 'Te queda 1 look con IA hoy.';
           } else {
             restantesIA.textContent = 'Te quedan ' + quedan + ' looks con IA hoy.';
           }
-          btnGenerarIA.disabled = generandoIA || !fotoLista || !tonoActual || (!admin && (quedan <= 0 || !!limiteServidorIA));
+          var seleccion = pestana === 'corte' ? corteActual : tonoActual;
+          btnGenerarIA.disabled = generandoIA || !fotoLista || !seleccion || (!admin && sinCupo);
+          /* En Corte no hay simulador gratuito propio: al agotarse el
+             cupo se sugiere el de color, sin cambiar de pestaña sola. */
+          btnIrColorGratis.hidden = !(pestana === 'corte' && !admin && sinCupo);
           actualizarAdminIA(quedan);
         }
 
@@ -1536,15 +1710,19 @@
           var texto = document.getElementById('sim-error-texto');
           if (texto) texto.textContent = mensaje;
           btnReintentar.hidden = true;
+          btnUsarGratis.textContent = pestana === 'corte' ? 'Probar el color gratis' : 'Usar el simulador gratis';
           btnUsarGratis.hidden = false;
           errorCaja.hidden = false;
         }
 
         function generarLookIA() {
-          if (generandoIA || !fotoLista || !tonoActual) return;
+          var seleccionPedido = pestana === 'corte' ? corteActual : tonoActual;
+          if (generandoIA || !fotoLista || !seleccionPedido) return;
           var claveAdminPedido = claveAdminGuardada();
           if (!claveAdminPedido && (IA_MAX_DIA - usadosIAHoy() <= 0 || limiteServidorIA)) { actualizarBotonIA(); return; }
-          var tonoPedido = tonoActual.nombre;
+          var pestanaPedido = pestana;
+          var nombrePedido = seleccionPedido.nombre;
+          var grupoPedido = pestanaPedido === 'corte' ? seleccionPedido.grupo : '';
           var versionPedido = fotoVersion;
           /* La foto ya vive reducida a máximo 900 px en origCanvas; se
              pasa a JPEG en base64 sin prefijo data:. */
@@ -1564,7 +1742,11 @@
 
           var controlador = null;
           var temporizador = null;
-          var cuerpoPedido = { tono: tonoPedido, imagen: base64, mime: 'image/jpeg' };
+          /* Contrato con el backend: Color envía tipo y tono; Corte,
+             tipo y corte, con el nombre exacto del catálogo. */
+          var cuerpoPedido = pestanaPedido === 'corte'
+            ? { tipo: 'corte', corte: nombrePedido, imagen: base64, mime: 'image/jpeg' }
+            : { tipo: 'color', tono: nombrePedido, imagen: base64, mime: 'image/jpeg' };
           if (claveAdminPedido) cuerpoPedido.claveAdmin = claveAdminPedido;
           var opciones = {
             method: 'POST',
@@ -1597,20 +1779,25 @@
                   mensaje = '';
                 }
                 if (!mensaje) {
+                  /* En Corte no hay fallback gratuito propio: la salida
+                     que se ofrece es el simulador de color gratis. */
+                  var gratisPedido = pestanaPedido === 'corte'
+                    ? 'probar el simulador de color gratis'
+                    : 'usar el simulador gratis en tu teléfono';
                   if (codigo === 'limite_global') {
-                    mensaje = 'Hoy ya se alcanzó el cupo de looks con IA del salón. Vuelve mañana, o prueba el simulador gratis en tu teléfono, sin límite.';
+                    mensaje = 'Hoy ya se alcanzó el cupo de looks con IA del salón. Vuelve mañana, o prueba ' + (pestanaPedido === 'corte' ? 'el simulador de color gratis' : 'el simulador gratis en tu teléfono') + ', sin límite.';
                   } else if (codigo === 'limite_ip') {
-                    mensaje = 'Ya se alcanzó el límite de looks con IA por hoy. Puedes usar el simulador gratis en tu teléfono, sin límite.';
+                    mensaje = 'Ya se alcanzó el límite de looks con IA por hoy. Puedes ' + gratisPedido + ', sin límite.';
                   } else if (codigo === 'limite_admin_global' || codigo === 'limite_admin') {
-                    mensaje = 'Hoy ya se alcanzó el cupo de looks con IA de administrador. Vuelve mañana, o prueba el simulador gratis en tu teléfono, sin límite.';
+                    mensaje = 'Hoy ya se alcanzó el cupo de looks con IA de administrador. Vuelve mañana, o prueba ' + (pestanaPedido === 'corte' ? 'el simulador de color gratis' : 'el simulador gratis en tu teléfono') + ', sin límite.';
                   } else if (codigo === 'clave_admin_invalida') {
-                    mensaje = 'La clave de administrador no es correcta. Puedes intentarlo de nuevo o usar el simulador gratis en tu teléfono.';
+                    mensaje = 'La clave de administrador no es correcta. Puedes intentarlo de nuevo o ' + gratisPedido + '.';
                   } else if (codigo === 'clave_admin_bloqueada') {
-                    mensaje = 'El acceso de administrador está bloqueado por un rato. Puedes usar el simulador gratis en tu teléfono, sin límite.';
+                    mensaje = 'El acceso de administrador está bloqueado por un rato. Puedes ' + gratisPedido + ', sin límite.';
                   } else if (codigo === 'clave_admin_no_disponible') {
-                    mensaje = 'El acceso de administrador no está disponible en este momento. Puedes usar el simulador gratis en tu teléfono, sin límite.';
+                    mensaje = 'El acceso de administrador no está disponible en este momento. Puedes ' + gratisPedido + ', sin límite.';
                   } else {
-                    mensaje = 'No pudimos crear tu look con IA esta vez. Puedes intentarlo de nuevo o usar el simulador gratis en tu teléfono.';
+                    mensaje = 'No pudimos crear tu look con IA esta vez. Puedes intentarlo de nuevo o ' + gratisPedido + '.';
                   }
                 }
                 var fallo = new Error(mensaje);
@@ -1626,7 +1813,7 @@
               img.onload = function () { resolver(img); };
               img.onerror = function () {
                 var falloImg = new Error('resultado ilegible');
-                falloImg.mensajeUsuario = 'No pudimos mostrar el resultado con IA. Puedes intentarlo de nuevo o usar el simulador gratis en tu teléfono.';
+                falloImg.mensajeUsuario = 'No pudimos mostrar el resultado con IA. Puedes intentarlo de nuevo o ' + (pestanaPedido === 'corte' ? 'probar el simulador de color gratis.' : 'usar el simulador gratis en tu teléfono.');
                 rechazar(falloImg);
               };
               var limpia = datos.imagen.replace(/^data:[^,]*,/, '');
@@ -1640,7 +1827,7 @@
               limiteServidorIA = '';
             }
             if (versionPedido === fotoVersion) {
-              resultadoIA = { img: img, tono: tonoPedido };
+              resultadoIA = { img: img, tipo: pestanaPedido, nombre: nombrePedido, grupo: grupoPedido };
               viendoOriginal = false;
               originalFijado = false;
               btnAlternar.setAttribute('aria-pressed', 'false');
@@ -1672,11 +1859,12 @@
               adminReintento = true;
             }
             /* Red caída, 404, 503 o respuesta inválida: el modal sigue
-               funcionando y se ofrece el simulador gratis. */
-            if (modo === 'ia') {
+               funcionando y se ofrece el simulador gratis (en Corte, el
+               de color, sin cambiar de pestaña automáticamente). */
+            if (esIA()) {
               mostrarErrorIA(err && err.mensajeUsuario
                 ? err.mensajeUsuario
-                : 'No pudimos crear tu look con IA esta vez. Puedes intentarlo de nuevo o usar el simulador gratis en tu teléfono.');
+                : 'No pudimos crear tu look con IA esta vez. Puedes intentarlo de nuevo o ' + (pestanaPedido === 'corte' ? 'probar el simulador de color gratis.' : 'usar el simulador gratis en tu teléfono.'));
             } else {
               ocultarEstado();
             }
@@ -1690,11 +1878,11 @@
                nada. */
             if (desplazarAdminPendiente) {
               desplazarAdminPendiente = false;
-              if (modo === 'ia') desplazarHastaAdmin(false);
+              if (esIA()) desplazarHastaAdmin(false);
             }
             if (desplazarErrorPendiente) {
               desplazarErrorPendiente = false;
-              if (modo === 'ia' && !errorCaja.hidden) {
+              if (esIA() && !errorCaja.hidden) {
                 errorCaja.scrollIntoView({ block: 'center', behavior: comportamientoScroll() });
               }
             }
@@ -1816,9 +2004,9 @@
 
         function pintar() {
           if (!origData) return;
-          if (modo === 'ia') {
-            /* Antes/después en modo IA: foto original o resultado
-               generado, cada uno en su tamaño. */
+          if (esIA()) {
+            /* Antes/después con IA (Color en modo IA y Corte): foto
+               original o resultado generado, cada uno en su tamaño. */
             if (viendoOriginal || !resultadoIA) {
               if (lienzo.width !== W || lienzo.height !== H) { lienzo.width = W; lienzo.height = H; }
               ctx.putImageData(origData, 0, 0);
@@ -2016,9 +2204,10 @@
           return /Preparando|Descargando|Cargando el modelo|Detectando/.test(texto);
         }
         function mostrarEstado(texto) {
-          /* Los mensajes de carga de MediaPipe no aparecen en modo IA,
-             aunque la descarga siga en segundo plano tras cambiar. */
-          if (modo === 'ia' && esMensajeCarga(texto)) return;
+          /* Los mensajes de carga de MediaPipe no aparecen con IA (modo
+             IA de Color ni pestaña Corte), aunque la descarga siga en
+             segundo plano tras cambiar. */
+          if (esIA() && esMensajeCarga(texto)) return;
           errorCaja.hidden = true;
           estado.textContent = texto;
           estado.hidden = false;
@@ -2065,7 +2254,7 @@
           cargarSegmentador().then(function (seg) {
             return detectar(seg, false);
           }).catch(function (err) {
-            if (modo === 'gratis') mostrarError(err);
+            if (esGratis()) mostrarError(err);
           }).then(function () {
             segmentando = false;
           });
@@ -2105,7 +2294,7 @@
               }
               mascara = null;
               mascaraFotoVersion = versionDetectar;
-              if (modo === 'gratis') {
+              if (esGratis()) {
                 mostrarEstado('No detectamos cabello en esta foto. Prueba con otra: de frente, con buena luz y el cabello visible.');
               }
               pintar();
@@ -2128,7 +2317,7 @@
             mascaraFotoVersion = versionDetectar;
             calcularRefCabello();
             prepararRecolor();
-            if (modo === 'gratis') ocultarEstado();
+            if (esGratis()) ocultarEstado();
             pintar();
           });
         }
@@ -2191,9 +2380,9 @@
             actualizarBotonIA();
             actualizarDescargar();
             actualizarReserva();
-            /* En modo IA no se descarga MediaPipe; la segmentación espera
-               a que se cambie al modo gratis. */
-            if (modo === 'gratis') segmentarFoto();
+            /* Con IA no se descarga MediaPipe; la segmentación espera a
+               que se cambie al modo gratis de Color. */
+            if (esGratis()) segmentarFoto();
             else if (!generandoIA) ocultarEstado();
           };
           img.onerror = function () {
@@ -2239,7 +2428,7 @@
               if (!blob) return;
               var a = document.createElement('a');
               a.href = URL.createObjectURL(blob);
-              a.download = 'estilo-unico-mi-color.png';
+              a.download = pestana === 'corte' ? 'estilo-unico-mi-look.png' : 'estilo-unico-mi-color.png';
               document.body.appendChild(a);
               a.click();
               a.remove();
@@ -2248,7 +2437,7 @@
           } else {
             var a2 = document.createElement('a');
             a2.href = lienzo.toDataURL('image/png');
-            a2.download = 'estilo-unico-mi-color.png';
+            a2.download = pestana === 'corte' ? 'estilo-unico-mi-look.png' : 'estilo-unico-mi-color.png';
             document.body.appendChild(a2);
             a2.click();
             a2.remove();
@@ -2264,9 +2453,9 @@
           btnCerrar.focus();
           sincronizarModo();
           actualizarBotonIA();
-          /* MediaPipe solo se precarga con el modo gratis activo; en modo
-             IA no se descarga el motor. */
-          if (modo === 'gratis') {
+          /* MediaPipe solo se precarga con el modo gratis de Color
+             activo; con IA no se descarga el motor. */
+          if (esGratis()) {
             if (fotoLista && mascaraFotoVersion !== fotoVersion && !segmentando) segmentarFoto();
             else if (!fotoLista) precargarGratis();
           }

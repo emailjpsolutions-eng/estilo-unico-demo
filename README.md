@@ -35,6 +35,33 @@ o espera al próximo push.
 Sin la variable configurada, la demo funciona igual con el modo gratis.
 Detalle y límites en `mejoras.md`.
 
+## Pestaña Corte
+
+Segunda pestaña del mismo modal, solo con IA (sin simulador gratuito:
+el gratuito es solo de color). La clienta elige una de 24 opciones de
+una lista blanca cerrada en el backend y se la ve puesta con su misma
+cara y su mismo color de pelo:
+
+- **Cortes:** Bob, Lob, Pixie, Capas, Shag, Wolf cut, Butterfly,
+  Media melena, Melena larga.
+- **Flequillo:** Flequillo recto, Flequillo cortina.
+- **Peinados:** Recogido, Moño alto, Moño bajo, Trenza, Coleta alta.
+- **Ondas y rizos:** Ondas suaves, Ondas de playa, Rizado definido,
+  Permanente rizada, Ondulado permanente.
+- **Alisados:** Liso tabla, Alisado japonés, Alisado con keratina
+  (tratamientos que el salón vende: japonés ultra liso espejo sin
+  frizz; keratina lisa con brillo y movimiento natural).
+
+La petición lleva `tipo: "color" | "corte"` (sin `tipo` = color) y el
+nombre exacto del tono o del corte; fuera de lista se rechaza sin
+llamar a Google (`tono_invalido` / `corte_invalido` / `tipo_invalido`).
+Los contadores son compartidos entre color y corte: los mismos 2/día
+por persona, tope global de 20/día y topes admin de 40/40 cuentan
+ambas pestañas juntas, con el mismo costo (~$0,039/imagen) y el mismo
+techo diario. Límites honestos: acortar funciona mejor que alargar,
+el flequillo y los recogidos son delicados, y el resultado es una
+vista previa aproximada. Detalle en `mejoras.md`.
+
 ## Reseñas
 
 La sección Opiniones lee las reseñas en vivo desde la hoja pública de Google del salón

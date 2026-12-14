@@ -49,6 +49,54 @@ protección real del costo en la práctica, no una garantía matemática.
 Si aparece abuso real de bots, la capa siguiente es Turnstile/hCaptcha
 y un contador persistente (Vercel KV / Upstash).
 
+### Pestaña Corte (aprobada por Julio el 2026-12-14)
+
+Segunda pestaña del mismo modal: la clienta sube su foto, elige
+un corte/peinado/tratamiento y se lo ve puesto con IA, con su
+misma cara y su mismo color de pelo. Prueba previa aprobada con
+Jeiling (pelo largo → bob, misma cara). Solo IA: el corte no
+tiene simulador gratuito (el gratuito es solo de color), así que
+al llegar a un tope se ofrece el simulador gratuito de color o
+volver mañana.
+
+Catálogo cerrado de 24 opciones (lista blanca en el backend,
+sin texto libre; el prompt es fijo por opción):
+
+- **Cortes:** Bob, Lob, Pixie, Capas, Shag, Wolf cut, Butterfly,
+  Media melena, Melena larga.
+- **Flequillo:** Flequillo recto, Flequillo cortina.
+- **Peinados:** Recogido, Moño alto, Moño bajo, Trenza,
+  Coleta alta.
+- **Ondas y rizos:** Ondas suaves, Ondas de playa, Rizado
+  definido, Permanente rizada, Ondulado permanente.
+- **Alisados:** Liso tabla, Alisado japonés, Alisado con
+  keratina. El japonés y la keratina son tratamientos que el
+  salón vende: la clienta se ve el resultado antes de pagar el
+  servicio, y el prompt los diferencia (japonés = ultra liso
+  espejo sin frizz, caída recta perfecta; keratina = liso con
+  brillo y movimiento natural, puntas suaves).
+
+Contrato: la petición lleva `tipo: "color" | "corte"` (sin
+`tipo` = color, compatibilidad) y `tono` o `corte` con el nombre
+exacto de la lista blanca. Tipo desconocido = 400
+`tipo_invalido`; corte fuera de lista = 400 `corte_invalido`,
+sin llamar a Google en ambos casos.
+
+Contadores **compartidos** entre color y corte: los mismos
+2/día por persona, el mismo tope global de 20/día y los mismos
+topes admin (40/día por IP y 40/día global, bloqueo tras 5
+fallos de clave) cuentan ambas pestañas juntas. Mismo costo
+(~$0,039/imagen) y mismo techo diario: peor caso 20 públicas +
+40 admin = 60 generaciones (≈ $2,34/día).
+
+Límites honestos del corte: acortar funciona mejor que alargar
+(un bob o un pixie se ven más convincentes que una melena larga
+sobre pelo corto); el flequillo y los recogidos son delicados
+y a veces salen raros; es una vista previa aproximada para
+decidir, no una promesa del resultado en la silla. Donde el
+largo no define la opción, el prompt pide conservar el largo
+general.
+
 ### Pendiente para activar (Julio)
 
 1. En Vercel, proyecto de la demo → Settings → Environment Variables:
