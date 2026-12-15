@@ -209,56 +209,34 @@
       .hero-veladura{
         position:absolute;inset:0;
         background:
-          linear-gradient(0deg,rgba(26,16,10,.52) 0%,rgba(26,16,10,0) 42%),
-          linear-gradient(90deg,rgba(30,19,12,.87) 0%,rgba(34,21,13,.73) 38%,rgba(34,21,13,.38) 68%,rgba(34,21,13,.16) 100%);
+          linear-gradient(0deg,rgba(26,16,10,.30) 0%,rgba(26,16,10,0) 38%),
+          linear-gradient(90deg,rgba(30,19,12,.58) 0%,rgba(34,21,13,.40) 38%,rgba(34,21,13,.12) 68%,rgba(34,21,13,0) 100%);
       }
       .hero-contenido{position:relative;z-index:2;width:100%}
       .hero-texto{max-width:660px}
       .hero h1{
-        font-size:clamp(2.7rem,5.4vw,4.35rem);margin-bottom:22px;color:#FFF9F0;
-        text-shadow:0 2px 24px rgba(20,12,6,.38);
+        font-size:clamp(2.7rem,5.4vw,4.35rem);margin-bottom:28px;color:#FFF9F0;
+        text-shadow:0 2px 24px rgba(20,12,6,.55),0 1px 6px rgba(20,12,6,.45);
       }
       .hero h1 em{font-style:italic;color:#F2C9A4}
-      .hero p.lead{
-        font-size:1.16rem;color:rgba(247,242,233,.95);max-width:48ch;margin:0 0 30px;
-        text-shadow:0 1px 14px rgba(20,12,6,.45);
-      }
-      .hero-acciones{display:flex;flex-wrap:wrap;gap:14px;align-items:center;margin-bottom:30px}
+      .hero-acciones{display:flex;flex-wrap:wrap;gap:14px;align-items:center}
       .hero .btn-wa{box-shadow:0 10px 28px rgba(10,40,20,.38)}
-      .hero-datos{
-        display:flex;flex-wrap:wrap;gap:10px 26px;align-items:center;
-        color:rgba(247,242,233,.93);font-size:.95rem;
-        text-shadow:0 1px 10px rgba(20,12,6,.5);
-      }
       .estrellas{display:inline-flex;gap:2px;vertical-align:-3px}
       .estrellas svg{width:17px;height:17px;fill:rgba(183,110,121,.32);stroke:var(--rosa);stroke-width:1.3;stroke-linejoin:round}
-      .hero .estrellas svg{fill:#EFC27E;stroke:#EFC27E}
-      .nota-rating{display:inline-flex;align-items:center;gap:9px;font-weight:600;color:var(--tinta)}
-      .hero .nota-rating{color:#FFF9F0}
-      .hero-ia{
-        position:absolute;z-index:3;
-        right:clamp(16px,3vw,36px);
-        bottom:calc(16px + env(safe-area-inset-bottom,0px));
-        margin:0;padding:6px 12px;border-radius:999px;
-        background:rgba(26,16,10,.55);border:1px solid rgba(247,242,233,.28);
-        color:rgba(247,242,233,.95);font-size:.78rem;font-weight:500;line-height:1.4;
-        backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);
-      }
       @media (max-width:860px){
         .hero{
           min-height:min(880px,max(620px,90svh));
           padding-top:calc(72px + 40px);
-          padding-bottom:92px;
+          padding-bottom:64px;
         }
         .hero-video{object-position:62% center}
         .hero-veladura{
           background:
-            linear-gradient(0deg, rgba(26,16,10,.58) 0%, rgba(30,19,12,.34) 55%, rgba(30,19,12,.18) 100%),
-            linear-gradient(90deg, rgba(30,19,12,.46) 0%, rgba(30,19,12,.10) 100%);
+            linear-gradient(0deg, rgba(26,16,10,.44) 0%, rgba(30,19,12,.20) 55%, rgba(30,19,12,.06) 100%),
+            linear-gradient(90deg, rgba(30,19,12,.30) 0%, rgba(30,19,12,0) 100%);
         }
         .hero-texto{text-shadow:0 2px 18px rgba(20,12,6,.55)}
         .hero h1{font-size:clamp(2.45rem,10.5vw,3.3rem)}
-        .hero p.lead{font-size:1.05rem}
       }
       @media (prefers-reduced-motion: reduce){
         .hero-video{display:none}
@@ -571,29 +549,14 @@
         <div class="wrap hero-contenido">
           <div class="hero-texto reveal in">
             <h1>Tu cabello, tus uñas y tu maquillaje, <em>en un solo lugar</em></h1>
-            <p class="lead">Estilo Único es un salón de belleza en el Centro Comercial Santa Fe, Caracas. Corte, color, peinado, manicura, pedicura y maquillaje con cita reservada por WhatsApp: escribes, acordamos el día y llegas directo a tu silla.</p>
             <div class="hero-acciones">
               <a class="btn btn-wa" href="https://wa.me/jpsolutions?text=Hola%2C%20quiero%20una%20cita%20en%20Estilo%20%C3%9Anico" target="_blank" rel="noopener">
                 <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12.04 2C6.58 2 2.13 6.45 2.13 11.91c0 1.75.46 3.45 1.32 4.95L2 22l5.25-1.38a9.9 9.9 0 0 0 4.79 1.22c5.46 0 9.9-4.45 9.9-9.91C21.95 6.45 17.5 2 12.04 2zm0 18.03a8.1 8.1 0 0 1-4.13-1.13l-.3-.18-3.12.82.83-3.04-.19-.31a8.08 8.08 0 0 1-1.24-4.28c0-4.47 3.64-8.11 8.15-8.11 4.47 0 8.11 3.64 8.11 8.11 0 4.47-3.64 8.12-8.11 8.12zm4.45-6.08c-.24-.12-1.44-.71-1.66-.79-.22-.08-.39-.12-.55.12-.16.25-.63.79-.77.97-.14.18-.29.2-.53.08-.24-.12-1.03-.38-1.96-1.21-.72-.65-1.21-1.44-1.35-1.68-.14-.25-.02-.38.11-.51.11-.11.24-.29.37-.43.12-.15.16-.25.24-.41.08-.17.04-.31-.02-.43-.06-.12-.55-1.32-.75-1.81-.2-.48-.4-.41-.55-.42h-.47c-.16 0-.43.06-.65.31-.22.25-.86.85-.86 2.07 0 1.22.89 2.4 1.01 2.56.12.17 1.75 2.67 4.23 3.74.59.26 1.05.41 1.41.52.59.19 1.13.16 1.56.1.48-.07 1.44-.59 1.97-1.18.53-.59.53-1.09.37-1.2-.16-.1-.33-.15-.57-.27z"/></svg>
                 Reservar por WhatsApp
               </a>
             </div>
-            <div class="hero-datos">
-              <span class="nota-rating">
-                <span class="estrellas" aria-hidden="true">
-                  <svg viewBox="0 0 24 24"><path d="M12 2.6l2.9 5.87 6.48.94-4.69 4.57 1.11 6.45L12 17.42l-5.8 3.05 1.11-6.45L2.62 9.41l6.48-.94z"/></svg>
-                  <svg viewBox="0 0 24 24"><path d="M12 2.6l2.9 5.87 6.48.94-4.69 4.57 1.11 6.45L12 17.42l-5.8 3.05 1.11-6.45L2.62 9.41l6.48-.94z"/></svg>
-                  <svg viewBox="0 0 24 24"><path d="M12 2.6l2.9 5.87 6.48.94-4.69 4.57 1.11 6.45L12 17.42l-5.8 3.05 1.11-6.45L2.62 9.41l6.48-.94z"/></svg>
-                  <svg viewBox="0 0 24 24"><path d="M12 2.6l2.9 5.87 6.48.94-4.69 4.57 1.11 6.45L12 17.42l-5.8 3.05 1.11-6.45L2.62 9.41l6.48-.94z"/></svg>
-                  <svg viewBox="0 0 24 24"><path d="M12 2.6l2.9 5.87 6.48.94-4.69 4.57 1.11 6.45L12 17.42l-5.8 3.05 1.11-6.45L2.62 9.41l6.48-.94z"/></svg>
-                </span>
-                4,9 en Google
-              </span>
-              <span>Centro Comercial Santa Fe · Caracas</span>
-            </div>
           </div>
         </div>
-        <p class="hero-ia">Video generado con IA</p>
       </section>
       <script>
         (function () {
